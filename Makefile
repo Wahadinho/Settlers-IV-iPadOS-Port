@@ -19,6 +19,8 @@ ifeq ($(filter -j%,$(MAKEFLAGS)),)
 MAKEFLAGS += -j$(shell nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 1)
 endif
 GEN ?= gen
+# macOS ships only python3
+PYTHON ?= $(if $(shell command -v python 2>/dev/null),python,python3)
 
 # make MINGW=llvm-arm64 and the like: the MinGW toolchain in the folder an environment
 # variable names, here MINGW_LLVM_ARM64_PREFIX (docs/windows.md)
@@ -290,7 +292,7 @@ $(BUILD)/rt/%.o: %.c
 TEXTS_OK := $(BUILD)/texts.ok
 $(TEXTS_OK): tools/check_texts.py runtime/launcher.h $(wildcard runtime/launcher_??.c)
 	@mkdir -p $(dir $@)
-	python tools/check_texts.py
+	$(PYTHON) tools/check_texts.py
 	@touch $@
 $(BUILD)/rt/runtime/launcher.o: $(TEXTS_OK)
 
@@ -397,7 +399,7 @@ run: all
 # the GPU shaders for every backend, into runtime/gpu_shaders.h (committed);
 # needs glslc, spirv-cross and the Windows SDK's fxc
 shaders:
-	python tools/shaders.py
+	$(PYTHON) tools/shaders.py
 
 clean:
 	rm -rf $(BUILD)
