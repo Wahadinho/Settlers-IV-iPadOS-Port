@@ -259,6 +259,11 @@ the original game is not a goal yet. The game's network code is in
       on macOS found, joined and started a LAN game
 - [ ] Winsock on Windows (compiled with mingw-w64, not run) and on Linux
       (not run)
+- [ ] Windows 95 with Microsoft's Winsock 2 update, and NT 4: whether
+      `SIO_GET_INTERFACE_LIST` gives the local addresses there (without
+      them the game finds no address to bind)
+- [ ] The Game Channel client's TCP calls have never run: the Internet
+      button opens Blue Byte's web lobby instead
 - [ ] The same simulation on every build: `-ffp-contract=off` for gcc
       and clang (FMA on arm64), no x87 excess precision in the x86_32
       builds. `S4_Main.exe` has no transcendental x87 instruction and
@@ -268,18 +273,29 @@ the original game is not a goal yet. The game's network code is in
       a tool that names the first tick two logs differ in
       (`tools/synccmp.py`)
 - [x] Two copies on one computer for tests (`--lan-test N`)
+- [ ] A click chain that adds an AI player to a LAN game, for the desync
+      hunt
+- [ ] The sync log of a long game: about 100 lines a tick, a few hundred
+      MB an hour; maybe a mode with only the tick lines
+- [ ] What the second sync trace ring (0x7c5408) records; it stayed empty
+      in a two-minute game
 - [ ] LAN games over the game's own Winsock code, between Windows, Linux
       and macOS, gcc against TinyCC, an hour and more against the AI
 - [ ] Reproduce and fix the reported LAN desync (unverified) against the
       AI in GOG's Gold Edition. After 30 to 60 minutes, a desync error
       appears and each player's game continues separately. A lead: the
       C runtime's `rand`, seeded per computer, sets an animation's
-      repeat count ([game-notes.md](game-notes.md#sync-checks))
+      repeat count ([game-notes.md](game-notes.md#sync-checks)); the
+      `rand` call in 0x41380a is not looked at yet
 - [ ] `docs/multiplayer.md`: port 3105/UDP, firewalls, playing over a VPN
-      (ZeroTier, Radmin, Tailscale)
+      that carries broadcasts (ZeroTier, Radmin); Tailscale carries none,
+      so it needs joining by IP
+- [ ] `README.md`: multiplayer out of "Not there yet" once a LAN game
+      between two computers worked
 - [ ] Join a game by IP address or host name, as a patch that can be
-      switched off. The LAN screen has an IP field of its own, and the
-      game's `netgame.ini` for internet games may be another way in
+      switched off. The LAN screen has an IP field of its own (what it
+      does is not read yet), and the game's `netgame.ini` for internet
+      games (format not read yet) may be another way in
 - [ ] Playing against the original game (needs the x87 at 24 bits)
 - [ ] A microphone for the voice chat (reports no device today)
 
@@ -291,6 +307,9 @@ the original game is not a goal yet. The game's network code is in
       nothing calls ([coverage.md](coverage.md))
 - [x] Host paths on Windows: UTF-8 in `compat.c`, Windows-1252 names in
       `vfs.c`
+- [ ] `make test` on macOS: the four VFS checks of `tests/paths.c` fail
+      (each twice in the run); the CI runs the tests only for Windows
+      x86_32 and arm64
 - [ ] Code page 1252 is treated as Latin-1 outside GDI text
 - [ ] Typed text (`WM_CHAR`) is 1252 only; Polish, Czech and Hungarian
       need 1250
