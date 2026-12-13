@@ -279,7 +279,7 @@ What `WinMain` (0x582800) does first, as far as the runtime has run it:
    instruction set!" (string 0x665f04, English and German) and quits.
 8. Winsock: `LoadLibraryA` of the Winsock DLL (0x57e5df) and
    `GetProcAddress` of 20 functions (`WSAStartup`, `socket`, `sendto`,
-   `recvfrom`, `gethostbyname`, ...).
+   `recvfrom`, `gethostbyname`, ...); see [Network](#network).
 9. `f_00583060` clears the read-only attribute of every file matching
    `Gfx\1.*` and `Gfx\35.*` (`FindFirstFileA`, then
    `SetFileAttributesA(name, FILE_ATTRIBUTE_NORMAL)` at 0x58314b), a
@@ -330,10 +330,16 @@ MMX.
 After `LoadLibraryA` and similar calls the game sets its x87 mode again
 with `_controlfp(0xa031f, 0x30f031f)`: 24-bit precision, rounding toward
 zero, all exceptions masked (0x4e0990 after loading `Utility.DLL`,
-0x4eca8b after `RTComp.dll`, 0x4ec1d4, 0x58287b). The runtime applies
+0x4eca8b after `RTComp.dll`, 0x57e5f4 and 0x57e618 after Winsock,
+0x4ec1d4, 0x58287b). The runtime applies
 the rounding mode where values become integers (`FROUND`,
 `runtime/fpu.h`); other arithmetic runs in double precision and rounds
 to nearest.
+
+`S4_Main.exe` has no transcendental x87 instruction (`fsin`, `fpatan`,
+`f2xm1`, `fyl2x`, ...) and only five `fsqrt`. It calls MSVCRT's
+`_CIpow` once, at 0x57dd0d, on the constants 1 (the dword at 0x66480c)
+and 2.0 (0x6042f0).
 
 #### Language
 
@@ -1280,6 +1286,95 @@ the engine object in 0xa32a14. The music stream keeps playing, so
 `VideoEngine.dll` uses 9 Bink functions and renders frames into a 16-bit
 buffer (`RenderToSurface`). Videos: `Video\BB_Logo.bik`, `Intro.bik`,
 `S4.bik`, `Cut1..3.bik`, `Extro.bik` and others.
+
+## Network
+
+The LAN game (`Net\GameHost.cpp`) talks through `SimpleNet.cpp` (class
+`CSimpleNet`, interface `ISimpleNet`): UDP only, on the game thread,
+polled with `select` and a zero timeout. Every computer runs the whole
+simulation; the network carries the players' commands and two sync
+checks.
+
+### Winsock
+
+`f_0057e5d0` loads `WS2_32.DLL`, or `wsock32.DLL` if that fails (handle
+in 0xa32598; neither: "Error loading WS2_32.DLL or WSOCK32.DLL!"), and
+keeps 20 function pointers:
+
+| Function | Pointer | Function | Pointer |
+|---|---|---|---|
+| `WSAStartup` | 0xa3246c | `htons` | 0xa31c18 |
+| `WSACleanup` | 0xa32450 | `ntohl` | 0xa32584 |
+| `WSAGetLastError` | 0xa31c20 | `inet_addr` | 0xa32588 |
+| `WSAIoctl` | 0xa3243c (never called) | `inet_ntoa` | 0xa31c1c |
+| `socket` | 0xa32594 | `gethostname` | 0xa32474 |
+| `bind` | 0xa31c10 | `gethostbyname` | 0xa31c14 |
+| `setsockopt` | 0xa32444 | `getsockname` | 0xa32448 |
+| `getsockopt` | 0xa3258c | `select` | 0xa3244c |
+| `shutdown` | 0xa32478 | `sendto` | 0xa32590 |
+| `closesocket` | 0xa32470 | `recvfrom` | 0xa32468 |
+
+`f_0057f3e0` calls `WSAStartup(0x101)` (Winsock 1.1).
+
+### Sockets
+
+| What | Where | How |
+|---|---|---|
+| Local addresses | `f_0057f520` | `gethostbyname(gethostname())`, at most 32; `127.0.0.1` is skipped. A list at `this+8`, each entry with the address at +8 and its dotted text at +0xc |
+| Receivers | `f_0057f760` | one UDP socket per local address, bound to that address and port 3105 (`htons(0xc21)`), no options. None bound: "No Receiver socket could be bound! Aborting!" |
+| Sender | `f_0057f760` | one UDP socket (`this+0x164`) with `SO_BROADCAST` and `SO_REUSEADDR`, not bound |
+| Broadcast | `f_00580210` | a message to 0xffffffff goes out once per local address: the sender is bound to that address (port 0) and sends to 255.255.255.255:3105, then it is shut down, closed and opened again with both options |
+| Unicast | `f_005804c0` | `sendto` the message's address and port (the `sockaddr` at 0xa32458) |
+| Receive | `f_0057fc00` | each receiver is tested with `select` (fd_set at 0xa32480, 0x57fba9), then `recvfrom` of at most 0x804 bytes. A message asking for it gets a 2-byte acknowledgement, sent to the sender's address at port 3105 |
+
+A datagram is a 4-byte header and the payload:
+
+| Bits | Meaning |
+|---|---|
+| 0 | the receiver acknowledges it |
+| 1 | an acknowledgement of the message in bits 2-11 |
+| 2-11 | the message's number, for acknowledgements and resends |
+| 12-21 | the payload's size after decompression (0x589250); 0: not compressed |
+| 22-31 | the payload's size |
+
+Messages that are not acknowledged are sent again ("Msg %d with ID %d
+resent to IP %s for #%d times!").
+
+### Sync checks
+
+The game's random generator keeps its state at `[0xa326c0]+0x2c`
+(`x = x * 0x6c078965 + 1`, a call counter at +0x30); the update is
+inlined wherever the game draws a number. `f_004c54a0` sends two checks
+as events, on the network tick that `f_0057a2d0` returns:
+
+| Check | Sent | Value | Compared |
+|---|---|---|---|
+| random | low byte of the tick 0x80 (0x4c5920) | the upper 16 bits of the next random number | event 0xfa3 at 0x4c9bd7 |
+| update | low byte of the tick 0 (0x4c59db) | the CRC in 0x62c980 | event 0xfa6 at 0x4c9e03 |
+
+`CMapObjectMgr::LogicUpdate` computes that CRC with 0x58a740 over the
+objects it updated and a table of 32 entries (0x47650f to 0x476603).
+The handler checks only players flagged at +0x1c in the player table
+(0x7d19c0, 0x30 bytes each; the local player's index is in 0x7d2080).
+It keeps the first value it gets (+0x10 random, +0x18 update); a
+different one logs "DESYNC: Game not synchronized anymore (random check
+failed)!" or "(update check failed)!" and shows `GUI_WARN_DESYNC`.
+
+The C runtime's `rand` is seeded per computer (`srand(timeGetTime())`,
+0x58288b) and used outside the game's generator: random sound effects
+(0x413fb0, `CSoundManager::PlaySoundFX` 0x4f3680, 0x429f69 and 0x42a046
+in 0x429e00, 0x42a3c0, 0x458ce0) and the repeat count of an animation
+(0x42a0b2 in 0x429e00). Whether that count reaches the simulation is
+open, and so is the call in 0x41380a.
+
+### Internet games
+
+Main menu command 5 (`f_004d4aa0`) reads `netgame.ini`, the description
+of an internet game that the Game Channel left for the game ("Error (I0)
+reading internet game description file!"). Its format is not read yet.
+`S4_BBGCClient.dll`, the Game Channel client, imports `WS2_32.dll` by
+ordinal, 20 functions for TCP (`connect`, `listen`, `accept`, `send`,
+`recv`, `ioctlsocket` among them), and starts its own thread.
 
 ## Threads
 

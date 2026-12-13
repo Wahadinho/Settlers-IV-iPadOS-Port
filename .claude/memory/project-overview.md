@@ -18,8 +18,13 @@ The owner's standing decisions:
 - Recompiler in C with Capstone, one Makefile. Miles, Bink, MSVCRT,
   MSVCP60 and MSVCIRT are translated like the game; only the OS DLLs are
   native.
-- Windows and Linux first, then macOS; Android later, before multiplayer,
-  so nothing may close that door.
+- Windows and Linux first, then macOS; multiplayer before Android
+  (2026-12-13), Android after it, so nothing may close that door.
+- Multiplayer (2026-12-13): LAN between ReSettlered IV players on any
+  system first, playing against the original game later; for the
+  internet only VPN hints in the docs, joining by IP a later patch, no
+  relay server (none to run, `PRIVACY.md` stays as it is); the voice
+  chat's microphone after a stable LAN game.
 - ReSettlered II is the model for patches and their behaviour. What the
   game needs on a modern screen (`modern_display`, `no_render_mix`) is no
   patch and has no switch: switched off, the game broke on a modern

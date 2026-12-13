@@ -243,15 +243,41 @@ card is usable or `software_render` is on.
   - [x] The Intel DMG's clang and lld from the runner image's `llvm@18`
   - [ ] The Intel DMG on an Intel Mac
   - [ ] The Intel DMG once GitHub's Intel runners are gone (2027)
-- [ ] Android, experimental (TinyCC only, as in ReSettlered II), before
+- [ ] Android, experimental (TinyCC only, as in ReSettlered II), after
       multiplayer
 
-## 11. Multiplayer (optional, after Android)
+## 11. Multiplayer: in progress
 
-- [ ] LAN games over the game's own Winsock code
+Between ReSettlered IV players on any of its systems; playing against
+the original game is not a goal yet. The game's network code is in
+[game-notes.md](game-notes.md#network).
+
+- [x] The game's network code and its sync checks found in the binary
+- [ ] Winsock in the runtime: the 20 functions SimpleNet loads, UDP
+      broadcast on Linux and macOS (a socket bound to one address gets
+      no broadcasts there), blocking calls that let other guest threads
+      run, and the Game Channel client's TCP calls failing cleanly
+- [ ] The same simulation on every build: `-ffp-contract=off` for gcc
+      and clang (FMA on arm64), no x87 excess precision in the x86_32
+      builds. `S4_Main.exe` has no transcendental x87 instruction and
+      calls MSVCRT's `pow` once, on constants
+      ([game-notes.md](game-notes.md#fpu-mode))
+- [ ] A sync log per tick and a tool that names the first tick two logs
+      differ in
+- [ ] Two copies on one computer for tests
+- [ ] LAN games over the game's own Winsock code, between Windows, Linux
+      and macOS, gcc against TinyCC, an hour and more against the AI
 - [ ] Reproduce and fix the reported LAN desync (unverified) against the
       AI in GOG's Gold Edition. After 30 to 60 minutes, a desync error
-      appears and each player's game continues separately.
+      appears and each player's game continues separately. A lead: the
+      C runtime's `rand`, seeded per computer, sets an animation's
+      repeat count ([game-notes.md](game-notes.md#sync-checks))
+- [ ] `docs/multiplayer.md`: port 3105/UDP, firewalls, playing over a VPN
+      (ZeroTier, Radmin, Tailscale)
+- [ ] Join a game by IP address or host name, as a patch that can be
+      switched off (the game's `netgame.ini` for internet games may be
+      the way in)
+- [ ] Playing against the original game (needs the x87 at 24 bits)
 - [ ] A microphone for the voice chat (reports no device today)
 
 ## Known gaps
