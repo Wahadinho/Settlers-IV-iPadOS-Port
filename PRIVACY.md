@@ -1,8 +1,8 @@
 # Privacy
 
 ReSettlered IV collects no data about you or your games. It goes online
-only in the cases below, and only to GitHub. The game's own network code
-gets no connection, since the runtime gives it no network functions.
+only in the cases below, and only to GitHub. The game's own LAN games
+stay in your local networks ([LAN games](#lan-games)).
 
 | When | To | What happens |
 |---|---|---|
@@ -13,6 +13,16 @@ gets no connection, since the runtime gives it no network functions.
 Each request carries the program's name, `ReSettlered4`, as its user
 agent. GitHub sees your IP address, as with any website; its own privacy
 statement applies there.
+
+## LAN games
+
+When you open **Multiplayer**, then **LAN**, the game sends UDP on port
+3105 in every local network your computer is in, VPNs included: it
+broadcasts to find or announce games, then exchanges its game messages
+(your user name, the game's name and settings, the players' moves) with
+the computers in the game. It looks up no names on the internet, and the
+**Internet** button, which would open Blue Byte's long-gone web lobby,
+opens nothing.
 
 ## Discord
 

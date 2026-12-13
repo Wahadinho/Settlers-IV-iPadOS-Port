@@ -253,10 +253,12 @@ the original game is not a goal yet. The game's network code is in
 [game-notes.md](game-notes.md#network).
 
 - [x] The game's network code and its sync checks found in the binary
-- [ ] Winsock in the runtime: the 20 functions SimpleNet loads, UDP
-      broadcast on Linux and macOS (a socket bound to one address gets
-      no broadcasts there), blocking calls that let other guest threads
-      run, and the Game Channel client's TCP calls failing cleanly
+- [x] Winsock in the runtime (`win32/ws2_32.c`, [architecture.md](architecture.md#imports)):
+      SimpleNet's 20 functions and the Game Channel client's, broadcasts
+      on Linux and macOS through a wildcard socket per port; two copies
+      on macOS found, joined and started a LAN game
+- [ ] Winsock on Windows (compiled with mingw-w64, not run) and on Linux
+      (not run)
 - [ ] The same simulation on every build: `-ffp-contract=off` for gcc
       and clang (FMA on arm64), no x87 excess precision in the x86_32
       builds. `S4_Main.exe` has no transcendental x87 instruction and
@@ -264,7 +266,7 @@ the original game is not a goal yet. The game's network code is in
       ([game-notes.md](game-notes.md#fpu-mode))
 - [ ] A sync log per tick and a tool that names the first tick two logs
       differ in
-- [ ] Two copies on one computer for tests
+- [x] Two copies on one computer for tests (`--lan-test N`)
 - [ ] LAN games over the game's own Winsock code, between Windows, Linux
       and macOS, gcc against TinyCC, an hour and more against the AI
 - [ ] Reproduce and fix the reported LAN desync (unverified) against the
@@ -275,8 +277,8 @@ the original game is not a goal yet. The game's network code is in
 - [ ] `docs/multiplayer.md`: port 3105/UDP, firewalls, playing over a VPN
       (ZeroTier, Radmin, Tailscale)
 - [ ] Join a game by IP address or host name, as a patch that can be
-      switched off (the game's `netgame.ini` for internet games may be
-      the way in)
+      switched off. The LAN screen has an IP field of its own, and the
+      game's `netgame.ini` for internet games may be another way in
 - [ ] Playing against the original game (needs the x87 at 24 bits)
 - [ ] A microphone for the voice chat (reports no device today)
 

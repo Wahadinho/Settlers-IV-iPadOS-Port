@@ -91,6 +91,8 @@ other function or COM method stops with its name.
 | DirectDraw 7 | `runtime/win32/ddraw.c` | surfaces in software (RGB565), flips, blits, color keys, clipper |
 | Direct3D 7 | `runtime/win32/d3d.c`, `runtime/gpu.c` | the device GfxEngine's hardware path uses, drawing on the graphics card with SDL_GPU |
 | DirectSound | `runtime/win32/dsound.c` | buffers mixed in software on SDL audio |
+| `WS2_32`, `WSOCK32` | `runtime/win32/ws2_32.c` | IPv4 sockets (UDP and TCP), `select`, host names, on the host's sockets |
 
 The host side (window, picture, input, sound output, graphics card) is
-SDL3: `runtime/video.c`, `runtime/audio.c` and `runtime/gpu.c`.
+SDL3: `runtime/video.c`, `runtime/audio.c` and `runtime/gpu.c`. Sockets
+come from the system through `runtime/host.h`.

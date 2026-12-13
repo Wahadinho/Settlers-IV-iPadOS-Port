@@ -1367,8 +1367,19 @@ in 0x429e00, 0x42a3c0, 0x458ce0) and the repeat count of an animation
 (0x42a0b2 in 0x429e00). Whether that count reaches the simulation is
 open, and so is the call in 0x41380a.
 
+### The LAN screens
+
+Multiplayer, then LAN (the two computers on the right) opens a screen
+with User Name, Search host, an IP field, the list of games found and
+Create. Create leads to Map Settings, its right gem to Game Settings,
+the lobby, which shows the host's address as Host Name. What the IP
+field does is not read yet.
+
 ### Internet games
 
+The Multiplayer screen's Internet button calls ShowHtml (0x4ed430) with
+`http://www.bluebyte.net/settlers4/lobby/browser_check.asp` (not a
+string of `S4_Main.exe`), Blue Byte's web lobby, which is gone.
 Main menu command 5 (`f_004d4aa0`) reads `netgame.ini`, the description
 of an internet game that the Game Channel left for the game ("Error (I0)
 reading internet game description file!"). Its format is not read yet.

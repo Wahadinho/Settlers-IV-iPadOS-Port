@@ -23,6 +23,14 @@
 #include <sys/mman.h>
 #include <time.h>
 #include <unistd.h>
+#include <arpa/inet.h>
+#include <ifaddrs.h>
+#include <net/if.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
+#include <poll.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
 
 #include "host.h"
 #include "rt.h"
@@ -307,4 +315,248 @@ bool host_lock_instance(const char *path)
     close(fd);
     fd = -1;
     return false;
+}
+
+const bool host_bound_gets_broadcasts = false;
+
+static int net_error;
+
+static int wsa_error(int e)
+{
+    switch (e) {
+    case EWOULDBLOCK: return 10035;
+#if EAGAIN != EWOULDBLOCK
+    case EAGAIN: return 10035;
+#endif
+    case EINPROGRESS: return 10036;
+    case EALREADY: return 10037;
+    case ENOTSOCK: return 10038;
+    case EDESTADDRREQ: return 10039;
+    case EMSGSIZE: return 10040;
+    case ENOPROTOOPT: return 10042;
+    case EAFNOSUPPORT: return 10047;
+    case EADDRINUSE: return 10048;
+    case EADDRNOTAVAIL: return 10049;
+    case ENETDOWN: return 10050;
+    case ENETUNREACH: return 10051;
+    case ECONNABORTED: return 10053;
+    case ECONNRESET: return 10054;
+    case ENOBUFS: return 10055;
+    case EISCONN: return 10056;
+    case ENOTCONN: return 10057;
+    case ETIMEDOUT: return 10060;
+    case ECONNREFUSED: return 10061;
+    case EHOSTUNREACH: return 10065;
+    case EACCES: return 10013;
+    case EMFILE: return 10024;
+    default: return 10022;      /* WSAEINVAL */
+    }
+}
+
+static bool net_fail(void)
+{
+    net_error = wsa_error(errno);
+    return false;
+}
+
+bool host_net_init(void)
+{
+    /* a send to a peer that has gone must not end the program */
+    signal(SIGPIPE, SIG_IGN);
+    return true;
+}
+
+int host_net_error(void) { return net_error; }
+
+int host_net_ifaces(HostIface *out, int max)
+{
+    struct ifaddrs *list;
+    if (getifaddrs(&list))
+        return 0;
+    int n = 0;
+    for (struct ifaddrs *i = list; i && n < max; i = i->ifa_next) {
+        if (!i->ifa_addr || i->ifa_addr->sa_family != AF_INET || !(i->ifa_flags & IFF_UP) ||
+            (i->ifa_flags & IFF_LOOPBACK))
+            continue;
+        out[n].addr = ((struct sockaddr_in *)i->ifa_addr)->sin_addr.s_addr;
+        out[n].mask = i->ifa_netmask ? ((struct sockaddr_in *)i->ifa_netmask)->sin_addr.s_addr : 0xffffffffu;
+        n++;
+    }
+    freeifaddrs(list);
+    return n;
+}
+
+bool host_net_hostname(char *out, size_t n)
+{
+    if (gethostname(out, n))
+        return net_fail();
+    out[n - 1] = 0;
+    return true;
+}
+
+HostSock host_sock_open(bool stream)
+{
+    int s = socket(AF_INET, stream ? SOCK_STREAM : SOCK_DGRAM, 0);
+    if (s < 0) {
+        net_fail();
+        return HOST_SOCK_NONE;
+    }
+    fcntl(s, F_SETFL, fcntl(s, F_GETFL) | O_NONBLOCK);
+    fcntl(s, F_SETFD, FD_CLOEXEC);
+#ifdef SO_NOSIGPIPE
+    int one = 1;
+    setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#endif
+    return s;
+}
+
+void host_sock_close(HostSock s) { close((int)s); }
+
+static struct sockaddr_in sock_addr(uint32_t addr, uint16_t port)
+{
+    struct sockaddr_in a = {0};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = addr;
+    a.sin_port = port;
+    return a;
+}
+
+bool host_sock_bind(HostSock s, uint32_t addr, uint16_t port, bool reuse)
+{
+    int one = 1;
+    if (reuse) {
+        setsockopt((int)s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+#ifdef __APPLE__
+        /* BSD lets a wildcard and a specific address share a UDP port only so */
+        setsockopt((int)s, SOL_SOCKET, SO_REUSEPORT, &one, sizeof one);
+#endif
+    }
+    struct sockaddr_in a = sock_addr(addr, port);
+    return !bind((int)s, (struct sockaddr *)&a, sizeof a) || net_fail();
+}
+
+bool host_sock_broadcast(HostSock s, bool on)
+{
+    int v = on;
+    return !setsockopt((int)s, SOL_SOCKET, SO_BROADCAST, &v, sizeof v) || net_fail();
+}
+
+bool host_sock_option(HostSock s, int level, int name, int value)
+{
+    int lv, nm;
+    if (level == 0xffff && name == 0x1001)
+        lv = SOL_SOCKET, nm = SO_SNDBUF;
+    else if (level == 0xffff && name == 0x1002)
+        lv = SOL_SOCKET, nm = SO_RCVBUF;
+    else if (level == 0xffff && name == 0x8)
+        lv = SOL_SOCKET, nm = SO_KEEPALIVE;
+    else if (level == 6 && name == 1)
+        lv = IPPROTO_TCP, nm = TCP_NODELAY;
+    else {
+        net_error = 10042;       /* WSAENOPROTOOPT */
+        return false;
+    }
+    return !setsockopt((int)s, lv, nm, &value, sizeof value) || net_fail();
+}
+
+bool host_sock_name(HostSock s, bool peer, uint32_t *addr, uint16_t *port)
+{
+    struct sockaddr_in a;
+    socklen_t n = sizeof a;
+    if ((peer ? getpeername((int)s, (struct sockaddr *)&a, &n) : getsockname((int)s, (struct sockaddr *)&a, &n)))
+        return net_fail();
+    *addr = a.sin_addr.s_addr;
+    *port = a.sin_port;
+    return true;
+}
+
+int host_sock_sendto(HostSock s, const void *buf, int len, uint32_t addr, uint16_t port)
+{
+    struct sockaddr_in a = sock_addr(addr, port);
+    ssize_t r = sendto((int)s, buf, (size_t)len, 0, (struct sockaddr *)&a, sizeof a);
+    return r < 0 ? (net_fail(), -1) : (int)r;
+}
+
+int host_sock_recvfrom(HostSock s, void *buf, int len, uint32_t *addr, uint16_t *port)
+{
+    struct sockaddr_in a = {0};
+    socklen_t n = sizeof a;
+    ssize_t r = recvfrom((int)s, buf, (size_t)len, 0, (struct sockaddr *)&a, &n);
+    if (r < 0) {
+        net_fail();
+        return -1;
+    }
+    *addr = a.sin_addr.s_addr;
+    *port = a.sin_port;
+    return (int)r;
+}
+
+bool host_sock_connect(HostSock s, uint32_t addr, uint16_t port)
+{
+    struct sockaddr_in a = sock_addr(addr, port);
+    if (!connect((int)s, (struct sockaddr *)&a, sizeof a))
+        return true;
+    net_fail();
+    if (net_error == 10036)
+        net_error = 10035;      /* Winsock says WSAEWOULDBLOCK for a connection under way */
+    return false;
+}
+
+bool host_sock_listen(HostSock s, int backlog) { return !listen((int)s, backlog) || net_fail(); }
+
+HostSock host_sock_accept(HostSock s, uint32_t *addr, uint16_t *port)
+{
+    struct sockaddr_in a = {0};
+    socklen_t n = sizeof a;
+    int c = accept((int)s, (struct sockaddr *)&a, &n);
+    if (c < 0) {
+        net_fail();
+        return HOST_SOCK_NONE;
+    }
+    fcntl(c, F_SETFL, fcntl(c, F_GETFL) | O_NONBLOCK);
+    fcntl(c, F_SETFD, FD_CLOEXEC);
+    *addr = a.sin_addr.s_addr;
+    *port = a.sin_port;
+    return c;
+}
+
+int host_sock_send(HostSock s, const void *buf, int len)
+{
+#ifdef MSG_NOSIGNAL
+    ssize_t r = send((int)s, buf, (size_t)len, MSG_NOSIGNAL);
+#else
+    ssize_t r = send((int)s, buf, (size_t)len, 0);
+#endif
+    return r < 0 ? (net_fail(), -1) : (int)r;
+}
+
+int host_sock_recv(HostSock s, void *buf, int len, bool peek)
+{
+    ssize_t r = recv((int)s, buf, (size_t)len, peek ? MSG_PEEK : 0);
+    return r < 0 ? (net_fail(), -1) : (int)r;
+}
+
+bool host_sock_shutdown(HostSock s, int how) { return !shutdown((int)s, how) || net_fail(); }
+
+int host_sock_poll(HostSock s)
+{
+    struct pollfd p = {(int)s, POLLIN | POLLOUT, 0};
+    if (poll(&p, 1, 0) <= 0)
+        return 0;
+    return (p.revents & (POLLIN | POLLHUP) ? HOST_SOCK_READ : 0) | (p.revents & POLLOUT ? HOST_SOCK_WRITE : 0) |
+           (p.revents & POLLERR ? HOST_SOCK_FAILED : 0);
+}
+
+int host_sock_pending(HostSock s)
+{
+    int n = 0;
+    return ioctl((int)s, FIONREAD, &n) ? 0 : n;
+}
+
+int host_sock_error(HostSock s)
+{
+    int e = 0;
+    socklen_t n = sizeof e;
+    getsockopt((int)s, SOL_SOCKET, SO_ERROR, &e, &n);
+    return e ? wsa_error(e) : 0;
 }

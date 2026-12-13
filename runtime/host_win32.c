@@ -1,5 +1,7 @@
 /* host.h for Windows. */
 #define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
+#include <ws2tcpip.h>
 #include <windows.h>
 #include <signal.h>
 #include <stdio.h>
@@ -641,4 +643,246 @@ done:
     *n = buf ? len : 0;
     *code = (int)rc;
     return true;
+}
+
+/* Winsock 2 is loaded when the game first asks for it: Windows 95 has none, and an
+ * import of WS2_32.dll would stop the program from starting there. */
+const bool host_bound_gets_broadcasts = true;
+
+static int net_error;
+static int(WSAAPI *p_WSAStartup)(WORD, LPWSADATA);
+static int(WSAAPI *p_WSAGetLastError)(void);
+static int(WSAAPI *p_WSAIoctl)(SOCKET, DWORD, LPVOID, DWORD, LPVOID, DWORD, LPDWORD, LPWSAOVERLAPPED,
+                               LPWSAOVERLAPPED_COMPLETION_ROUTINE);
+static SOCKET(WSAAPI *p_socket)(int, int, int);
+static int(WSAAPI *p_closesocket)(SOCKET);
+static int(WSAAPI *p_ioctlsocket)(SOCKET, long, u_long *);
+static int(WSAAPI *p_bind)(SOCKET, const struct sockaddr *, int);
+static int(WSAAPI *p_setsockopt)(SOCKET, int, int, const char *, int);
+static int(WSAAPI *p_getsockopt)(SOCKET, int, int, char *, int *);
+static int(WSAAPI *p_getsockname)(SOCKET, struct sockaddr *, int *);
+static int(WSAAPI *p_getpeername)(SOCKET, struct sockaddr *, int *);
+static int(WSAAPI *p_sendto)(SOCKET, const char *, int, int, const struct sockaddr *, int);
+static int(WSAAPI *p_recvfrom)(SOCKET, char *, int, int, struct sockaddr *, int *);
+static int(WSAAPI *p_connect)(SOCKET, const struct sockaddr *, int);
+static int(WSAAPI *p_listen)(SOCKET, int);
+static SOCKET(WSAAPI *p_accept)(SOCKET, struct sockaddr *, int *);
+static int(WSAAPI *p_send)(SOCKET, const char *, int, int);
+static int(WSAAPI *p_recv)(SOCKET, char *, int, int);
+static int(WSAAPI *p_shutdown)(SOCKET, int);
+static int(WSAAPI *p_select)(int, fd_set *, fd_set *, fd_set *, const struct timeval *);
+static int(WSAAPI *p_gethostname)(char *, int);
+
+#define WS_FN(name) (*(FARPROC *)&p_##name = GetProcAddress(ws2, #name)) != NULL
+
+static bool net_fail(void)
+{
+    net_error = p_WSAGetLastError();
+    return false;
+}
+
+bool host_net_init(void)
+{
+    static int state;           /* 0 not tried, 1 ready, 2 missing */
+    if (state)
+        return state == 1;
+    state = 2;
+    HMODULE ws2 = LoadLibraryA("ws2_32.dll");
+    if (!ws2)
+        return false;
+    if (!(WS_FN(WSAStartup) && WS_FN(WSAGetLastError) && WS_FN(WSAIoctl) && WS_FN(socket) && WS_FN(closesocket) &&
+          WS_FN(ioctlsocket) && WS_FN(bind) && WS_FN(setsockopt) && WS_FN(getsockopt) && WS_FN(getsockname) &&
+          WS_FN(getpeername) && WS_FN(sendto) && WS_FN(recvfrom) && WS_FN(connect) && WS_FN(listen) &&
+          WS_FN(accept) && WS_FN(send) && WS_FN(recv) && WS_FN(shutdown) && WS_FN(select) && WS_FN(gethostname)))
+        return false;
+    WSADATA data;
+    if (p_WSAStartup(MAKEWORD(2, 2), &data))
+        return false;
+    state = 1;
+    return true;
+}
+
+int host_net_error(void) { return net_error; }
+
+int host_net_ifaces(HostIface *out, int max)
+{
+    INTERFACE_INFO list[32];
+    DWORD bytes = 0;
+    SOCKET s = p_socket(AF_INET, SOCK_DGRAM, 0);
+    if (s == INVALID_SOCKET)
+        return 0;
+    int r = p_WSAIoctl(s, SIO_GET_INTERFACE_LIST, NULL, 0, list, sizeof list, &bytes, NULL, NULL);
+    p_closesocket(s);
+    if (r)
+        return 0;
+    int n = 0;
+    for (DWORD i = 0; i < bytes / sizeof *list && n < max; i++) {
+        if (!(list[i].iiFlags & IFF_UP) || (list[i].iiFlags & IFF_LOOPBACK) ||
+            list[i].iiAddress.Address.sa_family != AF_INET)
+            continue;
+        out[n].addr = list[i].iiAddress.AddressIn.sin_addr.s_addr;
+        out[n].mask = list[i].iiNetmask.AddressIn.sin_addr.s_addr;
+        n++;
+    }
+    return n;
+}
+
+bool host_net_hostname(char *out, size_t n)
+{
+    if (p_gethostname(out, (int)n))
+        return net_fail();
+    out[n - 1] = 0;
+    return true;
+}
+
+HostSock host_sock_open(bool stream)
+{
+    SOCKET s = p_socket(AF_INET, stream ? SOCK_STREAM : SOCK_DGRAM, 0);
+    if (s == INVALID_SOCKET) {
+        net_fail();
+        return HOST_SOCK_NONE;
+    }
+    u_long on = 1;
+    p_ioctlsocket(s, FIONBIO, &on);
+    if (!stream) {
+        /* SIO_UDP_CONNRESET off: a port unreachable for a datagram sent earlier would
+         * otherwise fail the socket's next recvfrom */
+        BOOL off = FALSE;
+        DWORD bytes;
+        p_WSAIoctl(s, _WSAIOW(IOC_VENDOR, 12), &off, sizeof off, NULL, 0, &bytes, NULL, NULL);
+    }
+    return (HostSock)s;
+}
+
+void host_sock_close(HostSock s) { p_closesocket((SOCKET)s); }
+
+static struct sockaddr_in sock_addr(uint32_t addr, uint16_t port)
+{
+    struct sockaddr_in a = {0};
+    a.sin_family = AF_INET;
+    a.sin_addr.s_addr = addr;
+    a.sin_port = port;
+    return a;
+}
+
+bool host_sock_bind(HostSock s, uint32_t addr, uint16_t port, bool reuse)
+{
+    if (reuse) {
+        BOOL on = TRUE;
+        p_setsockopt((SOCKET)s, SOL_SOCKET, SO_REUSEADDR, (const char *)&on, sizeof on);
+    }
+    struct sockaddr_in a = sock_addr(addr, port);
+    return !p_bind((SOCKET)s, (struct sockaddr *)&a, sizeof a) || net_fail();
+}
+
+bool host_sock_broadcast(HostSock s, bool on)
+{
+    BOOL v = on;
+    return !p_setsockopt((SOCKET)s, SOL_SOCKET, SO_BROADCAST, (const char *)&v, sizeof v) || net_fail();
+}
+
+bool host_sock_option(HostSock s, int level, int name, int value)
+{
+    return !p_setsockopt((SOCKET)s, level, name, (const char *)&value, sizeof value) || net_fail();
+}
+
+bool host_sock_name(HostSock s, bool peer, uint32_t *addr, uint16_t *port)
+{
+    struct sockaddr_in a;
+    int n = sizeof a;
+    if ((peer ? p_getpeername : p_getsockname)((SOCKET)s, (struct sockaddr *)&a, &n))
+        return net_fail();
+    *addr = a.sin_addr.s_addr;
+    *port = a.sin_port;
+    return true;
+}
+
+int host_sock_sendto(HostSock s, const void *buf, int len, uint32_t addr, uint16_t port)
+{
+    struct sockaddr_in a = sock_addr(addr, port);
+    int r = p_sendto((SOCKET)s, buf, len, 0, (struct sockaddr *)&a, sizeof a);
+    return r == SOCKET_ERROR ? (net_fail(), -1) : r;
+}
+
+int host_sock_recvfrom(HostSock s, void *buf, int len, uint32_t *addr, uint16_t *port)
+{
+    struct sockaddr_in a = {0};
+    int n = sizeof a;
+    int r = p_recvfrom((SOCKET)s, buf, len, 0, (struct sockaddr *)&a, &n);
+    if (r == SOCKET_ERROR) {
+        net_fail();
+        if (net_error != WSAEMSGSIZE)
+            return -1;
+        r = len;                /* cut, as on Linux and macOS */
+    }
+    *addr = a.sin_addr.s_addr;
+    *port = a.sin_port;
+    return r;
+}
+
+bool host_sock_connect(HostSock s, uint32_t addr, uint16_t port)
+{
+    struct sockaddr_in a = sock_addr(addr, port);
+    return !p_connect((SOCKET)s, (struct sockaddr *)&a, sizeof a) || net_fail();
+}
+
+bool host_sock_listen(HostSock s, int backlog) { return !p_listen((SOCKET)s, backlog) || net_fail(); }
+
+HostSock host_sock_accept(HostSock s, uint32_t *addr, uint16_t *port)
+{
+    struct sockaddr_in a = {0};
+    int n = sizeof a;
+    SOCKET c = p_accept((SOCKET)s, (struct sockaddr *)&a, &n);
+    if (c == INVALID_SOCKET) {
+        net_fail();
+        return HOST_SOCK_NONE;
+    }
+    u_long on = 1;
+    p_ioctlsocket(c, FIONBIO, &on);
+    *addr = a.sin_addr.s_addr;
+    *port = a.sin_port;
+    return (HostSock)c;
+}
+
+int host_sock_send(HostSock s, const void *buf, int len)
+{
+    int r = p_send((SOCKET)s, buf, len, 0);
+    return r == SOCKET_ERROR ? (net_fail(), -1) : r;
+}
+
+int host_sock_recv(HostSock s, void *buf, int len, bool peek)
+{
+    int r = p_recv((SOCKET)s, buf, len, peek ? MSG_PEEK : 0);
+    return r == SOCKET_ERROR ? (net_fail(), -1) : r;
+}
+
+bool host_sock_shutdown(HostSock s, int how) { return !p_shutdown((SOCKET)s, how) || net_fail(); }
+
+int host_sock_poll(HostSock s)
+{
+    fd_set r, w, e;
+    FD_ZERO(&r);
+    FD_ZERO(&w);
+    FD_ZERO(&e);
+    FD_SET((SOCKET)s, &r);
+    FD_SET((SOCKET)s, &w);
+    FD_SET((SOCKET)s, &e);
+    struct timeval zero = {0, 0};
+    if (p_select(0, &r, &w, &e, &zero) <= 0)
+        return 0;
+    return (FD_ISSET((SOCKET)s, &r) ? HOST_SOCK_READ : 0) | (FD_ISSET((SOCKET)s, &w) ? HOST_SOCK_WRITE : 0) |
+           (FD_ISSET((SOCKET)s, &e) ? HOST_SOCK_FAILED : 0);
+}
+
+int host_sock_pending(HostSock s)
+{
+    u_long n = 0;
+    return p_ioctlsocket((SOCKET)s, FIONREAD, &n) ? 0 : (int)n;
+}
+
+int host_sock_error(HostSock s)
+{
+    int e = 0, n = sizeof e;
+    p_getsockopt((SOCKET)s, SOL_SOCKET, SO_ERROR, (char *)&e, &n);
+    return e;
 }

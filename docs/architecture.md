@@ -279,6 +279,22 @@ logs every `SetVolume` and, once a second, the bytes queued after an
 SDL's dummy driver, which consumes sound at the real rate, and `--wav`
 writes a copy of the output for checking.
 
+Winsock (`ws2_32.c`, for `WS2_32` and `WSOCK32`) runs on the host's
+IPv4 sockets through `host.h`: BSD sockets on Linux and macOS, and on
+Windows a `ws2_32.dll` loaded on the game's first `WSAStartup`, so
+Windows 95 without Winsock 2 still starts and the game reports that
+Winsock is not ready. Host sockets never block: a blocking call waits
+in `thread_wait`, so the other guest threads go on. What differs from
+Windows:
+
+| Case | What the runtime does |
+|---|---|
+| A UDP socket bound to one address (the game's receivers) | Linux and macOS hand broadcasts only to a socket on the wildcard address. The runtime opens one there for the port and passes each broadcast on to the socket bound to an address in the sender's subnet |
+| A send to 255.255.255.255 from a socket bound to one address | goes to that subnet's broadcast address instead, so it leaves by that interface: VPNs such as ZeroTier carry it, where the limited broadcast would leave by the default interface only |
+| `gethostbyname` | the own host name gives the IPv4 addresses of the interfaces that are up (no loopback); `localhost` and dotted addresses are read directly; every other name fails without asking a name server ([PRIVACY.md](../PRIVACY.md)) |
+| `shutdown` on a UDP socket | succeeds without a call, as on Windows; the host refuses it for an unconnected socket |
+| `--lan-test N` | copy N (1 to 9) is 10.99.0.N in a LAN of its own on 127.0.0.1: guest port P of copy N is host port 40000 + 1000 N + (P - 3000), and a broadcast goes to all nine copies. Two copies on one computer can play without an address of their own |
+
 ### Picture and text
 
 `video.c` opens an SDL3 window at the game's display mode, scaled by the

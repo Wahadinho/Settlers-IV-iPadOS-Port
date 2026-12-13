@@ -165,4 +165,5 @@ PKG_CONFIG_PATH=C:/Libraries/SDL3-3.4.22/x86_64-w64-mingw32/lib/pkgconfig make M
 |---|---|
 | Windows 95, 98 | Names outside the system's code page: the user folder and the game's folder must not have any. |
 | Windows 95 | Sound: DirectSound opens without an error and stays silent. |
+| Windows 95 | LAN games need Microsoft's Winsock 2 update (`ws2_32.dll`); without it the game says Winsock is not ready. Not tried on a real system. |
 | Windows 95 | Memory: once free RAM runs out, the system hands out pages with wrong contents and the game stops. Microsoft describes such a fault ([Q179897](https://jeffpar.github.io/kbarchive/kb/179/Q179897/)). With 480 MB it plays once after each restart. |

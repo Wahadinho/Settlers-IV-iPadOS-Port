@@ -120,6 +120,7 @@ the game's artwork: look at them, never commit them. BMP to PNG:
 | `--fps` | log the frames shown per second every five seconds |
 | `--profile MS:FILE` | from `MS` ms on, sample the running game function every millisecond; the report goes to `FILE` at exit |
 | `--display N` | open the window on display `N` |
+| `--lan-test N` | be copy `N` (1 to 9) of a LAN on 127.0.0.1, as 10.99.0.`N` ([architecture.md](architecture.md#imports)); two copies need two `--user-dir` |
 | `--gen DIR` | `resettlered4-tcc`: compile the generated sources in `DIR` instead of translating |
 | `--script FILE` | `resettlered4-tcc` without `-g`: a script for the launcher window (`click X Y`, `key NAME`, `choose PATH`, `shot FILE.bmp`, `quit`; `choose` answers the next dialog, so it comes before the click that opens one) |
 | `--launched` | set by the launcher for the game it starts: the log is appended to, and a stop shows no message box |
@@ -137,6 +138,8 @@ main menu is up 15 to 20 s into a headless run.
 | Saving it | `--click 68000:22,60 --click 70000:90,521 --type 72000:test1 --click 75000:40,573` |
 | Loading from the main menu | `--click 22000:630,394 --click 27000:360,345 --click 31000:340,121 --click 33000:700,548` |
 | The first Roman mission | `--click 22000:630,254 --click 27000:440,170 --click 32000:295,163 --click 37000:700,548` |
+| A LAN game, host (`--lan-test 1`, with `--set skip_intro=1`) | `--click 15000:630,289 --click 19000:600,170 --click 23000:610,547 --click 28000:700,548 --click 50000:615,548 --click 54000:700,548` |
+| The same, the other copy (`--lan-test 2`), started at the same time | `--click 15000:630,289 --click 19000:600,170 --click 36000:367,157 --click 42000:200,236 --click 47000:615,548`: search, join, ready; the game runs from about 70 s |
 
 The graphics panel's chains are in [graphics.md](graphics.md#testing).
 

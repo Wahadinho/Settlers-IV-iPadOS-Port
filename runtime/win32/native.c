@@ -17,7 +17,7 @@ static uint32_t nslots;
 
 static const NativeExport *const tables[] = {kernel32_exports, winmm_exports, version_exports, advapi32_exports,
                                              seh_exports, user32_exports, window_exports, ddraw_exports, d3d_exports, gdi32_exports, dsound_exports, oleaut32_exports,
-                                             dbghelp_exports, shell32_exports};
+                                             dbghelp_exports, shell32_exports, ws2_32_exports};
 
 static char *dll_key(const char *dll)
 {
@@ -32,6 +32,8 @@ static char *dll_key(const char *dll)
 
 static NativeFn lookup(const char *dll, const char *name)
 {
+    if (!strcmp(dll, "wsock32"))
+        dll = "ws2_32";         /* Winsock 1.1's functions are the same */
     for (size_t t = 0; t < sizeof tables / sizeof *tables; t++)
         for (const NativeExport *e = tables[t]; e->name; e++)
             if (!strcmp(e->dll, dll) && !strcmp(e->name, name))
@@ -52,6 +54,21 @@ static const struct {
     {"oleaut32", 200, "GetErrorInfo"},   {"oleaut32", 201, "SetErrorInfo"},
     {"oleaut32", 202, "CreateErrorInfo"}, {"dsound", 1, "DirectSoundCreate"},
     {"dsound", 2, "DirectSoundEnumerateA"}, {"dsound", 3, "DirectSoundEnumerateW"},
+    {"ws2_32", 1, "accept"},             {"ws2_32", 2, "bind"},
+    {"ws2_32", 3, "closesocket"},        {"ws2_32", 4, "connect"},
+    {"ws2_32", 5, "getpeername"},        {"ws2_32", 6, "getsockname"},
+    {"ws2_32", 7, "getsockopt"},         {"ws2_32", 8, "htonl"},
+    {"ws2_32", 9, "htons"},              {"ws2_32", 10, "ioctlsocket"},
+    {"ws2_32", 11, "inet_addr"},         {"ws2_32", 12, "inet_ntoa"},
+    {"ws2_32", 13, "listen"},            {"ws2_32", 14, "ntohl"},
+    {"ws2_32", 15, "ntohs"},             {"ws2_32", 16, "recv"},
+    {"ws2_32", 17, "recvfrom"},          {"ws2_32", 18, "select"},
+    {"ws2_32", 19, "send"},              {"ws2_32", 20, "sendto"},
+    {"ws2_32", 21, "setsockopt"},        {"ws2_32", 22, "shutdown"},
+    {"ws2_32", 23, "socket"},            {"ws2_32", 52, "gethostbyname"},
+    {"ws2_32", 57, "gethostname"},       {"ws2_32", 111, "WSAGetLastError"},
+    {"ws2_32", 112, "WSASetLastError"},  {"ws2_32", 115, "WSAStartup"},
+    {"ws2_32", 116, "WSACleanup"},
 };
 
 uint32_t native_address(const char *dll, const char *name, uint16_t ordinal)
