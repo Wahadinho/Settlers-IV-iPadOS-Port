@@ -858,6 +858,15 @@ int host_sock_recv(HostSock s, void *buf, int len, bool peek)
 
 bool host_sock_shutdown(HostSock s, int how) { return !p_shutdown((SOCKET)s, how) || net_fail(); }
 
+/* FD_ISSET calls __WSAFDIsSet, an import of WS2_32.dll */
+static bool in_set(const fd_set *set, SOCKET s)
+{
+    for (u_int i = 0; i < set->fd_count; i++)
+        if (set->fd_array[i] == s)
+            return true;
+    return false;
+}
+
 int host_sock_poll(HostSock s)
 {
     fd_set r, w, e;
@@ -870,8 +879,8 @@ int host_sock_poll(HostSock s)
     struct timeval zero = {0, 0};
     if (p_select(0, &r, &w, &e, &zero) <= 0)
         return 0;
-    return (FD_ISSET((SOCKET)s, &r) ? HOST_SOCK_READ : 0) | (FD_ISSET((SOCKET)s, &w) ? HOST_SOCK_WRITE : 0) |
-           (FD_ISSET((SOCKET)s, &e) ? HOST_SOCK_FAILED : 0);
+    return (in_set(&r, (SOCKET)s) ? HOST_SOCK_READ : 0) | (in_set(&w, (SOCKET)s) ? HOST_SOCK_WRITE : 0) |
+           (in_set(&e, (SOCKET)s) ? HOST_SOCK_FAILED : 0);
 }
 
 int host_sock_pending(HostSock s)
