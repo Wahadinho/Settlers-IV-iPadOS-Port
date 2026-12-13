@@ -203,4 +203,19 @@
 #define FN_MENU_SOUND 0x5723d0u
 #define MENU_SOUND_CLICK 2u
 
+/* GameRun::Run, one tick of the simulation (no arguments). The game's state object: its
+ * tick at +0, the random generator's state at +0x2c and its call count at +0x30. The CRC
+ * the update check sends, and the two sync trace rings: an index (negative: off), then
+ * SYNC_RING_SIZE entries of a format string and five dwords from +8. */
+#define FN_GAME_RUN 004e5030
+#define GAME_STATE_PTR 0xa326c0u
+#define GAME_TICK 0x0u
+#define GAME_SEED 0x2cu
+#define GAME_SEED_COUNT 0x30u
+#define UPDATE_CRC 0x62c980u
+#define SYNC_RING_A_PTR 0x65d588u
+#define SYNC_RING_B_PTR 0x65d58cu
+#define SYNC_RING_SIZE 0x800u
+#define SYNC_RING_ENTRY 0x18u
+
 #endif

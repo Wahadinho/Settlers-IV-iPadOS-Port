@@ -120,6 +120,7 @@ the game's artwork: look at them, never commit them. BMP to PNG:
 | `--fps` | log the frames shown per second every five seconds |
 | `--profile MS:FILE` | from `MS` ms on, sample the running game function every millisecond; the report goes to `FILE` at exit |
 | `--display N` | open the window on display `N` |
+| `--sync-log FILE` | after every tick of the simulation, write the tick, the random generator, the update CRC and the game's own sync trace to `FILE` (about 100 lines a tick); `tools/synccmp.py A B` names the first tick and line two logs differ in, leaving out the lines of a player's own messages |
 | `--lan-test N` | be copy `N` (1 to 9) of a LAN on 127.0.0.1, as 10.99.0.`N` ([architecture.md](architecture.md#imports)); two copies need two `--user-dir` |
 | `--gen DIR` | `resettlered4-tcc`: compile the generated sources in `DIR` instead of translating |
 | `--script FILE` | `resettlered4-tcc` without `-g`: a script for the launcher window (`click X Y`, `key NAME`, `choose PATH`, `shot FILE.bmp`, `quit`; `choose` answers the next dialog, so it comes before the click that opens one) |

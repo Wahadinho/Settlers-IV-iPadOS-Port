@@ -6,6 +6,7 @@ typedef struct FILE FILE;
 #define EOF (-1)
 FILE *fopen(const char *, const char *);
 int fclose(FILE *);
+int fflush(FILE *);
 int fprintf(FILE *, const char *, ...);
 int fscanf(FILE *, const char *, ...);
 char *fgets(char *, int, FILE *);

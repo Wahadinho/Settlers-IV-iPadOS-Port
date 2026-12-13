@@ -264,8 +264,9 @@ the original game is not a goal yet. The game's network code is in
       builds. `S4_Main.exe` has no transcendental x87 instruction and
       calls MSVCRT's `pow` once, on constants
       ([game-notes.md](game-notes.md#fpu-mode))
-- [ ] A sync log per tick and a tool that names the first tick two logs
-      differ in
+- [x] A sync log per tick (`--sync-log`, the game's own sync trace) and
+      a tool that names the first tick two logs differ in
+      (`tools/synccmp.py`)
 - [x] Two copies on one computer for tests (`--lan-test N`)
 - [ ] LAN games over the game's own Winsock code, between Windows, Linux
       and macOS, gcc against TinyCC, an hour and more against the AI

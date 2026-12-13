@@ -99,6 +99,8 @@ static void usage(void)
             "  --wav FILE      also write the sound to FILE (WAV, for tests)\n"
             "  --display N     open the window on display N (1 is the first SDL lists)\n"
             "  --lan-test N    be copy N (1 to 9) of a LAN on 127.0.0.1 (for tests)\n"
+            "  --sync-log FILE write a line per tick of the simulation and the game's sync\n"
+            "                  trace to FILE (tools/synccmp.py compares two)\n"
             "  --set KEY=N    a runtime setting or patch switch, over settings.ini (repeatable)\n"
             "  -v              log every native call\n");
     exit(1);
@@ -214,6 +216,8 @@ static int run(int argc, char **argv)
             settings_override(argv[++i]);
         else if (!strcmp(a, "--log") && i + 1 < argc)
             log_path = argv[++i];
+        else if (!strcmp(a, "--sync-log") && i + 1 < argc)
+            opt.sync_log = argv[++i];
         else if (!strcmp(a, "--lan-test") && i + 1 < argc) {
             opt.lan_test = atoi(argv[++i]);
             if (opt.lan_test < 1 || opt.lan_test > 9)

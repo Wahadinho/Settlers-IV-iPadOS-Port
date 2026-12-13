@@ -12,4 +12,5 @@
 | [game-notes.md](game-notes.md) | What is known about Die Siedler IV Gold (GOG): files, addresses, formats |
 | [roadmap.md](roadmap.md) | What is planned, as a checklist |
 | [tests/performance.md](tests/performance.md) | Frame rates and profiles of the TinyCC and gcc builds |
+| [tests/multiplayer.md](tests/multiplayer.md) | LAN games tested, with the sync logs compared |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | The rules for changes |

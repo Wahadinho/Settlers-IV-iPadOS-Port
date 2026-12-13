@@ -1375,6 +1375,24 @@ Create. Create leads to Map Settings, its right gem to Game Settings,
 the lobby, which shows the host's address as Host Name. What the IP
 field does is not read yet.
 
+### Sync trace
+
+`GameRun::Run` (`f_004e5030`, no arguments) is one tick of the
+simulation: the tick is at `[0xa326c0]+0`. It runs Logic, AI, Tiling,
+Script, Animal, Sound, EcoSector, Minimap and Statistic, in that order,
+and writes the random generator's seed and count before each into a
+ring: "==> GameRun::Run(): tick %u, seed 0x%08x, counter %u", then
+"--> Logic::Update(): ..." and so on, up to "--> End of CGameRun::Run()".
+`CMapObjectMgr::LogicUpdate` adds its four CRCs and a line for each
+object it updates. Two rings, pointed to by 0x65d588 (0x7b93f8) and
+0x65d58c (0x7c5408): an index (negative: off), then 2048 entries of
+0x18 bytes from +8, a format string and five dwords. `f_0041edd0`
+(`this` the ring) hands out the next entry. In a LAN game the ring at
+0x7b93f8 also gets "INetworkEngine::SendNetMessage(): msg %d, owner
+%d, ..." with the sending player's number; the one at 0x7c5408 stayed
+empty in a two-minute game. On a desync the handler passes both rings
+to 0x4f0720 (0x4c9c6a, 0x4c9c7c).
+
 ### Internet games
 
 The Multiplayer screen's Internet button calls ShowHtml (0x4ed430) with
