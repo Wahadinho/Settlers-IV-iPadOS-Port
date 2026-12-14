@@ -62,6 +62,11 @@
   Without a choice a game starts at the monitor's own resolution.
   Above 1024 lines the side panel's small map reaches down to the bottom
   of the screen.
+- The interface in a game (side panel, windows, tutorial text) can be
+  drawn at up to 200 % while the map keeps your resolution. **Interface
+  size** is in the launcher's **Settings** and in the game's **ReSettlered
+  IV** menu. The resolution caps it: 1080 lines take up to 180 %, and at
+  800x600 it stays at 100 %.
 
 ### Language
 - The game runs in any language your copy has texts for, chosen in the

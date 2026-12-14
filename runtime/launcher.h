@@ -53,6 +53,8 @@ typedef enum {
     T_SET_LOG,              /* %s: T_LOG_NORMAL, T_LOG_DETAILED or T_LOG_EVERYTHING */
     T_SET_FPS,              /* %s: T_ON or T_OFF */
     T_SET_VSYNC,            /* %s: T_ON or T_OFF */
+    T_SET_UI_SCALE,         /* %d: percent */
+    T_UI_SCALE_HINT,
     T_SET_DISCORD,
     T_GAME_MENU_TEXT,       /* ReSettlered IV's menu in the game */
     T_GAME_SETTINGS_TEXT,

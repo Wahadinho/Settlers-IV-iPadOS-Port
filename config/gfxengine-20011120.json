@@ -8,7 +8,6 @@
   "hot": ["0x18c035b0", "0x18c03740", "0x18c03d60", "0x18c03df0", "0x18c041d0", "0x18c042d0", "0x18c04360", "0x18c045f0", "0x18c04600", "0x18c055c0", "0x18c05ec0", "0x18c064b0", "0x18c06760", "0x18c07a80", "0x18c07b90", "0x18c08c50", "0x18c09230", "0x18c09f30", "0x18c0a2c0", "0x18c0ac40", "0x18c0b5c0", "0x18c0bcb0", "0x18c0c320", "0x18c0c510", "0x18c10920", "0x18c10c90", "0x18c11bb0", "0x18c160a0", "0x18c17350", "0x18c1d060", "0x18c1e790", "0x18c22f30", "0x18c230f0", "0x18c25610", "0x18c278c0", "0x18c27ae0", "0x18c2c240", "0x18c2e8cb", "0x18c2e90f", "0x18c2eaa5", "0x18c2ec94", "0x18c2ee83", "0x18c2f491", "0x18c2f639"],
   "hooks": [
     {"at": "0x18c106c7", "targets": [], "why": "patches/s4/display.c: mode 3 becomes the size chosen from the monitor's modes"},
-    {"at": "0x18c08b0b", "targets": ["0x18c08b3d"], "why": "patches/s4/display.c: pick the static GUI layout by the screen height, not the width, so a wide short monitor size does not blit a taller layout off-screen every frame"},
     {"at": "0x18c15915", "targets": ["0x18c15a8c"], "why": "patches/s4/selection.c: draw the selection outline without locking the scene surface"}
   ]
 }

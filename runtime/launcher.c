@@ -1285,6 +1285,13 @@ static void live_settings(bool in_the_game)
         if (in_the_game)
             video_apply_vsync();
     }
+    /* the game's GUI, as far as the screen holds it (patches/s4/uiscale.c) */
+    int ui = settings_get(SET_UI_SCALE, 100);
+    snprintf(label, sizeof label, tr(T_SET_UI_SCALE), ui);
+    if (sub_button(label)) {
+        settings_set(SET_UI_SCALE, ui >= 200 || ui < 100 ? 100 : ui + 25);
+        say("%s", tr(T_UI_SCALE_HINT));
+    }
     bool discord = settings_get(SET_DISCORD, 1) != 0;
     snprintf(label, sizeof label, tr(T_SET_DISCORD), tr(discord ? T_ON : T_OFF));
     if (sub_button(label)) {
@@ -1305,8 +1312,8 @@ static void live_settings(bool in_the_game)
 static void page_settings(void)
 {
     sub_page(tr(T_SETTINGS), tr(T_SETTINGS_TEXT));
-    /* Fit all eight rows above the status text in both layouts. */
-    sub_step = 34.f;
+    /* Fit all nine rows above the status text in both layouts. */
+    sub_step = 31.f;
     char label[160];
     snprintf(label, sizeof label, tr(T_SET_LANGUAGE), language->name);
     if (sub_button(label))

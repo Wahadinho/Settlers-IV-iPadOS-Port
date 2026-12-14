@@ -61,6 +61,10 @@ static const PatchDef patch_defs[P_COUNT] = {
 #define SET_DISPLAY_MODE "display_mode"
 enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
 
+/* the in-game GUI's size in percent, 100 to 200; the map stays at the screen's own size
+ * (patches/s4/uiscale.c) */
+#define SET_UI_SCALE "ui_scale"
+
 /* the game's text language, an index of Txt/S4_Texts.dat<n>; unset or -1 is
  * the copy's own (patches/s4/language.c) */
 #define SET_GAME_LANGUAGE "game_language"
@@ -70,6 +74,12 @@ enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
 /* the game window waits for the display's refresh, against tearing; on unless switched off (video.c) */
 #define SET_VSYNC "vsync"
 #define SET_DISCORD "discord"
+
+/* patches/s4/uiscale.c: the scale in force (the setting, as far as the screen holds the GUI),
+ * and a length of the GUI's picture on the screen */
+int ui_percent(void);
+int ui_percent_for(int w, int h);
+int ui_scaled(int v);
 
 static inline int patch_get(PatchId p) { return settings_get(patch_defs[p].key, patch_defs[p].fallback); }
 static inline bool patch_on(PatchId p) { return patch_get(p) != 0; }

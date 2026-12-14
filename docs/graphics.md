@@ -1,8 +1,8 @@
 # Graphics settings and resolutions
 
 How the game is drawn on a modern screen: the render mix, the rebuilt
-graphics panel with its sizes and display modes, and the strip below the
-side panel. Addresses and formats are in `docs/game-notes.md` (Graphics
+graphics panel with its sizes and display modes, the interface size and
+the strip below the side panel. Addresses and formats are in `docs/game-notes.md` (Graphics
 start, Graphics options, Menu pictures); what is open is in
 [roadmap.md](roadmap.md), milestone 9.
 
@@ -22,11 +22,14 @@ without them the game breaks on a modern screen.
   renderer switch (card or software) with texture quality and filtering.
 - Size and display mode take effect with Apply, at once, also in a
   running game; the rest at once as in the original.
-- Without a chosen size a game runs at the monitor's own mode (1920x1080
-  on a 1080-line screen) instead of the game's 1280x1024.
+- Without a chosen size the game's mode 3 is the monitor's own mode
+  (1920x1080 on a 1080-line screen) instead of 1280x1024.
 - The rest applies at once as in the original.
 - Above 1024 lines the side panel's last box, the one with the small view,
   grows to the screen's bottom, and the view with it.
+- The in-game GUI can be drawn larger, 100 to 200 %, while the map stays
+  at the screen's size. One scale for panel, windows and text, set in
+  ReSettlered IV's Settings, not in the game's graphics panel.
 - The panel's new words are translated into every language of the game
   the runtime can show.
 
@@ -75,13 +78,12 @@ the game's mode callback (0x18c100a0) wants 16 bits, and without it
 
 The engine keeps its side panel's static surfaces in three layouts, for
 800x600, 1024x768 and 1280x1024, and `f_18c08a40` picks one by width
-**or** height (0x18c08b17 to 0x18c08b3c). A monitor size wider than
-1024 but shorter than the layout it picks (1600x900, 1280x720) then
-blits the taller layout's bottom panel outside the screen; that blit
-fails and `IGfxEngine::RenderFrame` (0x18c055c0) sets its retry byte
-`+0x718` and rebuilds the engine every frame. `display.c` hooks
-0x18c08b0b and chooses the tallest layout the height holds instead
-(1024 lines, else 768, else 600).
+**or** height (0x18c08b17 to 0x18c08b3c), so a wide, short size such as
+1600x900 gets the tallest. Its small view (`EnableCameraWindow`, at 818
+to 1008) then lies off the screen, that blit fails, and
+`IGfxEngine::RenderFrame` (0x18c055c0) sets its retry byte `+0x718` and
+rebuilds the engine every frame. `display.c` cuts the view to the screen,
+and turns it off when nothing is left, by width 0.
 
 ### The display modes
 
@@ -146,6 +148,24 @@ What each repurposed control was:
 | 0x492, 0x493, labels 0x488, 0x487 | objects software, hardware | software, graphics card |
 | new | | arrows (pictures 0x20e, 0x210), window radio, Apply (thumb up 0xaa) |
 
+### The interface size
+
+`ui_scale` (percent) makes GuiEngine and the game's GUI lay out a screen
+smaller by that factor, and GfxEngine enlarges what they draw.
+`patches/s4/uiscale.c`:
+
+| What | How |
+|---|---|
+| The game's GUI (boxes, message window) | its screen rectangle (event 0x272 to `f_0055f860`) divided by the scale |
+| GuiEngine's tooltips | `GetOutputWidth` and `GetOutputHeight` divided, for GuiEngine's own calls |
+| GUI surfaces | clipped to the smaller screen (`f_18c08920`), their destination rectangles enlarged; surfaces that start off it are skipped (`f_18c08560`) |
+| Minimap picture, small view, left border of the map | their rectangles and the width enlarged |
+| Pointer | divided for GuiEngine's events (0x18804b60) and for the map handler's minimap test (`f_004c6690`); the map gets it as it is |
+
+The scale in force is the setting, capped so that the smaller screen is at
+least 800x600, the game's smallest layout: 180 % at 1920x1080, 128 % at
+1024x768, 100 % in the menus. 200 % needs 1600x1200.
+
 ### The strip below the side panel
 
 The side panel is a column of dialogs that ends at line 1024, and the
@@ -193,6 +213,7 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
 |---|---|---|
 | `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 is the monitor's own mode (1280x1024 headless) |
 | `settings.ini` | `display_mode` | 0 fullscreen, 1 borderless, 2 window; unset, the window as before |
+| `settings.ini` | `ui_scale` | the in-game GUI in percent; unset, 100 |
 | `Config/GameSettings.cfg` | `Screenmode` | 3 after Apply |
 
 ## Testing
@@ -211,8 +232,9 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
   `Screenmode = 3` in its `Config/GameSettings.cfg`. A size from
   `--set display_width=... --set display_height=...` with
   `Screenmode = 3` in a prepared `GameSettings.cfg` shows in a game.
-- A fresh user folder starts a map at the monitor's own mode
-  (`Screenmode` 3), so a size change at once needs another row: after
+- A fresh user folder starts a map at 800x600 (`Screenmode` 1). With
+  `Screenmode = 3` and the monitor's size selected, a size change at once
+  needs another row: after
   the chain, `--click 54000:38,304 --click 56000:45,572` chooses
   1024x768 and applies it; `--exit-after 64000 --screenshot` must then
   write 1024x768, and `-v` shows `SetDisplayMode(1024, 768, 16)` after
@@ -242,6 +264,12 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
   in a Roman game. The Viking and Maya backgrounds come out garbled then,
   the original panel's too, since that game has not loaded their
   pictures; the controls are right.
+- The interface size: `Screenmode = 3` in the user folder's
+  `Config/GameSettings.cfg`, then the free game with `--set ui_scale=150
+  --set display_width=1920 --set display_height=1080`; a control's click
+  point is 1.5 times its place at 100 %. The tutorial (`--click
+  10000:630,150 --click 16000:617,117`, then the gem twice) shows the
+  message window.
 - The GUI set itself can be dumped the same way, from a throwaway hook at
   0x4c6333 writing `EDX` and the size from 0x4c630b. Never commit a dump.
 - The patches of the TinyCC build reach the runtime only through

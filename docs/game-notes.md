@@ -1033,7 +1033,22 @@ About the side panel and its last box:
   a game, `f_18c08a40` makes all 14 at fixed sizes from the table at
   0x18c33488 (0x1c bytes each: the lowest resolution class that needs it,
   then width and height for up to 800x600, up to 1024x768 and larger),
-  for example 9 and 13 at 210x256 and 10 at 250x20.
+  for example 9 and 13 at 210x256 and 10 at 250x20. The class is picked
+  by width **or** height (0x18c08b17 to 0x18c08b3c). Number 5 (210x40,
+  the side panel's second tab row) exists in the largest class only,
+  number 4 (210x256, the last box) in the two larger ones.
+- Each frame `f_18c08560` blits the visible GUI surfaces to the back
+  buffer, skipping those that start right of or below the output size
+  (0x18c38fd8, 0x18c38fdc). Their destination rectangles are at
+  0x18c40b88 and their sources at 0x18c40d60, 16 bytes a number, both
+  made by `f_18c08920` (cdecl, number) from the surface's rectangle cut
+  to the output size.
+- The minimap's picture is not a GUI surface: `RenderFrame` blits its
+  240x160 to the rectangle at 0x18c40940, which `f_18c04f40` makes from
+  the corner at 0x18c39070 (15,8, from `EnableMiniMap`, called once at
+  the program's start).
+- `IGfxEngine::GetOutputWidth` and `GetOutputHeight` are 0x18c05e10 and
+  0x18c05e20, `SetWidthOfLeftGuiBorder` 0x18c06db0.
   `CreateGuiSurface` (0x18c080b0) and `DestroyGuiSurface` (0x18c08270)
   make and free surfaces only while 0x18c38fca (GfxEngine's "GUI only
   mode") is set; in a game they move a surface (`SetGuiSurfacePosition`)
@@ -1058,8 +1073,20 @@ About the side panel and its last box:
   of 210 (0x18c333e4) or a height of 256 (0x18c333e8) and more; nothing
   else reads those two limits. `RenderFrame` draws the view through a
   viewport of that rectangle (`f_18c0e910` at 0x18c058ce), straight into
-  the frame. Taller views were drawn correctly on the graphics card and
+  the frame, for as long as the width is above 0, whatever `on` says; a
+  view off the screen fails the frame. Taller views were drawn correctly on the graphics card and
   in software, up to 2160 lines.
+- GuiEngine's event procedure is 0x18804b60 (cdecl, event: code, two
+  parameters). For the codes 5, 7 to 10, 14 and 21 the second parameter
+  is the pointer, x in the low word and y in the high one; 21 is sent
+  every 100 ms by `f_004eab90`.
+- The in-game GUI's handler `f_0055f860` (object, event) takes the screen
+  from event 0x272, a rectangle at the event's +8 (senders
+  `f_004c6f10`, `f_004ecc90`, `f_004e9f30`). It opens the side panel's
+  boxes by the height (above 600 and 768 lines, `f_00561430`) and puts
+  the message window at x 209 on the bottom edge.
+- The map's handler turns a screen point into the minimap's with
+  `f_004c6690` (point, out): minus (15,8), sheared.
 - The game's text table (`[0xa32a3c]`, thiscall method +4 with the text
   number) has "Graphics" only as the credits' heading for the artists
   (0x96, 0x2c7) and nothing for fullscreen, window or apply. The tooltip

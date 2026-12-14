@@ -67,12 +67,6 @@
 #define RENDER_CONFIG_MODE 8u
 #define MODE_FOR_CHOSEN_SIZE 3u          /* 1280x1024, the game's largest choice */
 
-/* f_18c08a40's choice of the static GUI surfaces: three layouts, for 800x600,
- * 1024x768 and 1280x1024, by width OR height, then the next instruction */
-#define HOOK_GUI_SURFACE_LEVEL 18c08b0b
-#define GUI_SURFACE_LEVEL_NEXT 0x18c08b3du
-#define SCREEN_HEIGHT 0x18c38fdcu
-
 /* The graphics panel, dialog 0x24 of the people's GUI set (docs/game-notes.md, Graphics
  * options): the set goes to f_004c6f10 in EDX here */
 #define HOOK_GUI_SET_LOADED 004c6333
@@ -159,6 +153,7 @@
 #define FN_GFX_CAMERA_WINDOW 18c07d10
 #define FN_GFX_CAMERA_WINDOW_ADDR 0x18c07d10u
 #define CAMERA_H 0x18c3904cu
+#define CAMERA_MAX_W 0x18c333e4u
 #define CAMERA_MAX_H 0x18c333e8u
 #define GAME_GFX 0xa32a08u
 /* IGfxEngine::BeginWriteToSurface (this, surface, pitch in bytes *) gives the pixels,
@@ -217,5 +212,36 @@
 #define SYNC_RING_B_PTR 0x65d58cu
 #define SYNC_RING_SIZE 0x800u
 #define SYNC_RING_ENTRY 0x18u
+
+/* ui_scale (patches/s4/uiscale.c). GfxEngine: the output size, the per-surface clip of the GUI
+ * surfaces (cdecl, number) with its destination rectangles, RenderFrame, the minimap's picture
+ * (its corner and the rectangle it is blitted to), SetWidthOfLeftGuiBorder (stdcall this, width).
+ * GuiEngine: its event procedure (cdecl, event; code, two parameters, the second the pointer) */
+#define GFX_SCREEN_W 0x18c38fd8u
+#define GFX_SCREEN_H 0x18c38fdcu
+#define FN_GFX_CLIP_GUI_SURFACE 18c08920
+#define GFX_GUI_DEST 0x18c40b88u
+#define GFX_GUI_SURFACES 14
+#define FN_GFX_DRAW_GUI 18c08560          /* blits them; skips those that start off the screen */
+#define FN_GFX_RENDER_FRAME 18c055c0
+#define GFX_MINIMAP_CORNER 0x18c39070u
+#define GFX_MINIMAP_RECT 0x18c40940u
+#define MINIMAP_W 240
+#define MINIMAP_H 160
+#define FN_GFX_LEFT_BORDER 18c06db0
+/* IGfxEngine::GetOutputWidth and GetOutputHeight (stdcall this); GuiEngine2.dll's own calls
+ * keep its tooltips on the screen */
+#define FN_GFX_OUTPUT_WIDTH 18c05e10
+#define FN_GFX_OUTPUT_HEIGHT 18c05e20
+#define GUI_ENGINE_BASE 0x18800000u
+#define GUI_ENGINE_END 0x18900000u
+#define FN_GUI_EVENT 18804b60
+/* the map handler's test whether a screen point lies in the minimap (stdcall, point, out): it
+ * subtracts the picture's corner (15,8) itself */
+#define FN_MINIMAP_POINT 004c6690
+/* the in-game GUI's event handler (object, event), and the event that tells it the screen: a
+ * rectangle at +8. It places its boxes and the message window by that size */
+#define FN_GAME_GUI_EVENT 0055f860
+#define EVENT_SCREEN_SIZE 0x272u
 
 #endif

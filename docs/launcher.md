@@ -77,7 +77,7 @@ wooden bars.
 | Page | What it holds |
 |---|---|
 | Main | the game's main menu: Play, Settings, Patches, Tools, Other projects, GitHub (the project's page), and Quit where the game has Exit; the line with system, revision (in a release the version, with the revision in brackets) and edition where the game writes its copyright |
-| Settings | language, game language, drawing (graphics card or software), log level (normal, detailed `-v`, everything `-v -v`), show frame rate, VSync, [Discord status](../PRIVACY.md#discord), update channel |
+| Settings | language, game language, drawing (graphics card or software), log level (normal, detailed `-v`, everything `-v -v`), show frame rate, VSync, interface size (`ui_scale`, [graphics.md](graphics.md#the-interface-size)), [Discord status](../PRIVACY.md#discord), update channel |
 | Patches | the patches of `runtime/patchlist.h` in ink on the game's parchment, as many as the sheet holds |
 | Tools | another game folder, unpacking a GOG installer, translating again, opening the saved games, the data folder and the log, checking for updates |
 | Other projects | a window listing ReSettlered II with "Open on GitHub" (`projects[]` in `launcher.c`) |
@@ -96,7 +96,7 @@ the game's parchment scroll. One click presses one button only.
 
 The same Patches page opens inside the game: the ReSettlered IV button
 above Exit in the game's main menu (`patches/s4/menu.c`) leads to Settings
-(show frame rate, VSync, [Discord status](../PRIVACY.md#discord) and the
+(show frame rate, VSync, interface size, [Discord status](../PRIVACY.md#discord) and the
 game language, which counts from the next start) and Patches, drawn into the
 game's window (`video_game_menu`, `launcher_game_menu`). A patch read only
 at start (`at_start` in `patchlist.h`, such as `skip_intro`) offers Restart

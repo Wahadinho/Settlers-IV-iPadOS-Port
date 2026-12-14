@@ -23,18 +23,6 @@ MOD_HOOK(HOOK_GFX_MODE_SIZE)
     return 0;
 }
 
-/* The game has the side panel's static surfaces in three layouts, for 800x600, 1024x768 and
- * 1280x1024, and picks one by width OR height: a monitor size wider than 1024 but shorter
- * than its layout (1600x900, 1280x720) got the taller layout, whose per-frame blit lands
- * outside the screen and makes RenderFrame rebuild the engine every frame. Pick the tallest
- * layout the height holds instead. */
-MOD_HOOK(HOOK_GUI_SURFACE_LEVEL)
-{
-    int h = (int)RD(SCREEN_HEIGHT);
-    EAX = h >= 1024 ? 2u : h >= 768 ? 1u : 0u;
-    return GUI_SURFACE_LEVEL_NEXT;
-}
-
 /* The GUI set's format (docs/game-notes.md, Graphics options) */
 #define SET_DIALOGS 4u                  /* dword: how many */
 #define SET_SIZE 12u
@@ -164,6 +152,21 @@ static void add_control(uint32_t at, uint32_t from, uint32_t id, uint8_t type, i
         WW(at + C_PIC, pic);
         WW(at + C_PIC_PRESSED, pressed);
     }
+}
+
+/* the screen's height as GuiEngine lays it out (uiscale.c) */
+static int gui_height(void)
+{
+    int w, h;
+    video_mode_size(&w, &h);
+    return h * 100 / ui_percent();
+}
+
+/* the lines of a view at y that the screen holds */
+static uint32_t on_screen(uint32_t y, uint32_t h)
+{
+    uint32_t gh = (uint32_t)gui_height();
+    return y >= gh ? 0 : y + h > gh ? gh - y : h;
 }
 
 /* the lines the screen has below the column, 0 at 1024 lines and less */
@@ -501,9 +504,7 @@ MOD_REPLACE(FN_GUI_OPEN_DIALOG)
     if (!filler || RD(GUI_SET) != filler_set || index != column_end_index)
         return;
     Kept k = keep();
-    int w, h;
-    video_mode_size(&w, &h);
-    fit_filler(h);
+    fit_filler(gui_height());
     PUSH32(FN_RETURN_TRUE);
     PUSH32(filler_index);
     PUSH32(RD(GUI_OBJECT));
@@ -604,8 +605,7 @@ static void compose(uint32_t number)
     View v;
     if (!box_saved_rows || !view_in_box(&v))
         return;
-    int sw, sh;
-    video_mode_size(&sw, &sh);
+    int sh = gui_height();
     uint32_t box_h = RW(end_box + DIALOG_H), bytes = RW(end_box + DIALOG_W) * 2;
     uint32_t extra = (uint32_t)below_column(sh), lines = box_h + extra, from = repeat_from(&v);
     uint32_t first = number == end_type ? v.y1 : box_h, last = number == end_type ? box_h : lines;
@@ -638,9 +638,8 @@ static void save_box(void)
 /* the small view as high as the screen lets the box grow, asked again with the game's values */
 static void fit_camera(void)
 {
-    int sw, sh;
-    video_mode_size(&sw, &sh);
-    if (!camera_known || RD(CAMERA_H) == camera_args[4] + (uint32_t)below_column(sh))
+    if (!camera_known || RD(CAMERA_H) == (uint32_t)ui_scaled((int)on_screen(camera_args[2],
+                                       camera_args[4] + (uint32_t)below_column(gui_height()))))
         return;
     for (int i = 4; i >= 0; i--)
         PUSH32(camera_args[i]);
@@ -670,28 +669,49 @@ MOD_REPLACE(FN_GUI_RENDER)
     restore(k);
 }
 
+/* GfxEngine takes views below 210x256 only: cuts the view in the arguments to the screen (a
+ * blit off it makes GfxEngine start again every frame), enlarges it with the GUI and raises
+ * those limits until unlimit_view() */
+static uint32_t view_max_w, view_max_h;
+
+static void fit_view(void)
+{
+    uint32_t h = on_screen(ARG(3), ARG(5)), w = h ? ARG(4) : 0;    /* GfxEngine draws while it has a width */
+    WD(ESP + 4 + 2 * 4, (uint32_t)ui_scaled((int)ARG(2)));
+    WD(ESP + 4 + 3 * 4, (uint32_t)ui_scaled((int)ARG(3)));
+    WD(ESP + 4 + 4 * 4, (uint32_t)ui_scaled((int)w));
+    WD(ESP + 4 + 5 * 4, (uint32_t)ui_scaled((int)h));
+    view_max_w = RD(CAMERA_MAX_W), view_max_h = RD(CAMERA_MAX_H);
+    WD(CAMERA_MAX_W, 0x7fff);
+    WD(CAMERA_MAX_H, 0x7fff);
+}
+
+static void unlimit_view(void)
+{
+    WD(CAMERA_MAX_W, view_max_w);
+    WD(CAMERA_MAX_H, view_max_h);
+}
+
 /* GfxEngine's EnableCameraWindow (this, on, x, y, width, height): the small view in the box
- * grows with it. GfxEngine takes views below 256 lines only (0x18c333e8), so that limit is
- * raised for this call. */
+ * grows with it */
 MOD_REPLACE(FN_GFX_CAMERA_WINDOW)
 {
     uint32_t x = ARG(2), y = ARG(3), w = ARG(4), h = ARG(5);
     if (!filler || RD(GUI_SET) != filler_set || x < RW(end_box + DIALOG_X) ||
         y < RW(end_box + DIALOG_Y) || x + w > RW(end_box + DIALOG_X) + RW(end_box + DIALOG_W) ||
         y + h > RW(end_box + DIALOG_Y) + RW(end_box + DIALOG_H)) {
+        fit_view();
         MOD_ORIGINAL(FN_GFX_CAMERA_WINDOW);
+        unlimit_view();
         return;
     }
     for (int i = 0; i < 5; i++)
         camera_args[i] = ARG(1 + i);
     camera_known = true;
-    int sw, sh;
-    video_mode_size(&sw, &sh);
-    WD(ESP + 4 + 5 * 4, h + (uint32_t)below_column(sh));
-    uint32_t limit = RD(CAMERA_MAX_H);
-    WD(CAMERA_MAX_H, FILL_LAST_LINE + 1);
+    WD(ESP + 4 + 5 * 4, h + (uint32_t)below_column(gui_height()));
+    fit_view();
     MOD_ORIGINAL(FN_GFX_CAMERA_WINDOW);
-    WD(CAMERA_MAX_H, limit);
+    unlimit_view();
     if (composing)
         return;
     /* the view's place is known now: the box and the filler get their lines */
@@ -769,7 +789,7 @@ MOD_HOOK(HOOK_PANEL_CLICK)
         /* every size is mode 3, so the game's own mode click would see nothing new */
         if (w != sizes[chosen][0] || h != sizes[chosen][1]) {
             /* GuiEngine makes the surfaces again at the dialogs' sizes after the rebuild */
-            fit_filler(sizes[chosen][1]);
+            fit_filler(sizes[chosen][1] * 100 / ui_percent_for(sizes[chosen][0], sizes[chosen][1]));
             ESI = MODE_FOR_CHOSEN_SIZE;
             target = PANEL_SEND_MODE;
         }

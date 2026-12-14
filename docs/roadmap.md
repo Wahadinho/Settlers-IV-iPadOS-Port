@@ -154,9 +154,9 @@ card is usable or `software_render` is on.
   - [x] 4c2. Without a chosen size, the monitor's own mode as mode 3
         (`video_desktop_size`) and as the panel's default row
   - [x] 4c3. A monitor size outside the game's five applying at once:
-        the static GUI layout follows the screen height (hook at
-        0x18c08b0b), so 1600x900 and 1280x720 settle instead of
-        rebuilding the engine every frame
+        the small view is cut to the screen, so 1600x900 and 1280x720
+        settle instead of rebuilding the engine every frame, with the
+        side panel's second tab row
   - [ ] 4d. The size change on a real screen, in each display mode, and
         loading a saved game afterwards. Done: 1600x900 and 1280x720
         apply at once in fullscreen, borderless and window at 1920x1080;
@@ -169,6 +169,15 @@ card is usable or `software_render` is on.
         shows
   - [X] 7. A look at the panel with each people played (Vikings, Mayas,
         Trojans)
+- [x] Interface size from 100 to 200 % over a native map (`ui_scale`,
+      `patches/s4/uiscale.c`)
+  - [ ] On a real screen with a mouse: tooltips, dragging, sliders, the
+        small view, chat and message windows in a LAN game, the end
+        statistics
+  - [ ] The enlarged GUI is sampled nearest: at 125, 150 and 175 % some
+        rows double and others do not
+- [ ] A fresh data folder starts maps at 800x600 (`Screenmode` 1), not at
+      the monitor's own mode
 - [ ] With all twelve rows of the menu column in use (menu state 15) the
       Patches button has no row and stays hidden
 - [ ] The render mix itself faster: GfxEngine locks its 3D surface every
