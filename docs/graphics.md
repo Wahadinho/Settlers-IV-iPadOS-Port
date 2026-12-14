@@ -24,6 +24,8 @@ without them the game breaks on a modern screen.
   running game; the rest at once as in the original.
 - Without a chosen size the game's mode 3 is the monitor's own mode
   (1920x1080 on a 1080-line screen) instead of 1280x1024.
+- A new data folder starts in mode 3, so the monitor's mode counts from
+  the first map; the game alone would start it at 800x600.
 - The rest applies at once as in the original.
 - Above 1024 lines the side panel's last box, the one with the small view,
   grows to the screen's bottom, and the view with it.
@@ -58,8 +60,13 @@ hooks 0x18c106c7, after the table, and turns mode 3 into the size in
 `settings.ini`. Apply writes `Screenmode = 3` through the game's own
 settings (0x7b8d88, then `f_004bf870`, which writes
 `Config/GameSettings.cfg`). Without a chosen size mode 3 becomes the
-monitor's own mode (`video_desktop_size`), 1280x1024 only when SDL is
-not running, as in a headless test.
+monitor's own mode (`video_desktop_size`), 1280x1024 only when SDL's
+video is not running. A headless run on Linux with the card reports
+SDL's stand-in display, 1024x768.
+
+The game's default for `Screenmode` is 1 (`f_004e74f0`). `display.c`
+replaces that registration with one that leaves 3; a value saved in
+`Config/GameSettings.cfg` still overrides it.
 
 The game changes the resolution in a running game itself: a click on
 one of its resolution radios sends event 0x1f to the map handler, which
@@ -105,8 +112,8 @@ Frames are scaled with `SDL_SCALEMODE_PIXELART` (SDL
 as 1.8 doubles no rows. The menu pictures are 800x600, so a larger menu
 would not be sharper, only smaller at 1:1.
 `video_display_modes` gives the panel its sizes: the game's three and
-the monitor's own from 800x600 on, smallest first. Headless, SDL's video
-is not running, so only the game's three are there.
+the monitor's own from 800x600 on, smallest first. Headless, the
+stand-in display adds none, so only the game's three are there.
 
 ### The panel
 
@@ -211,14 +218,14 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
 
 | Where | Key | Meaning |
 |---|---|---|
-| `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 is the monitor's own mode (1280x1024 headless) |
+| `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 is the monitor's own mode (1024x768 headless) |
 | `settings.ini` | `display_mode` | 0 fullscreen, 1 borderless, 2 window; unset, the window as before |
 | `settings.ini` | `ui_scale` | the in-game GUI in percent; unset, 100 |
-| `Config/GameSettings.cfg` | `Screenmode` | 3 after Apply |
+| `Config/GameSettings.cfg` | `Screenmode` | 3 in a new folder and after Apply |
 
 ## Testing
 
-- Open the panel headless at 800x600: the free game chain with
+- Open the panel headless: the free game chain with
   `--set skip_intro=1`, then the options icon and the computer:
   `--click 10000:630,254 --click 15000:550,420 --click 21000:700,548
   --click 28000:700,548 --click 35000:700,548 --click 48000:22,20
@@ -232,14 +239,12 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
   `Screenmode = 3` in its `Config/GameSettings.cfg`. A size from
   `--set display_width=... --set display_height=...` with
   `Screenmode = 3` in a prepared `GameSettings.cfg` shows in a game.
-- A fresh user folder starts a map at 800x600 (`Screenmode` 1). With
-  `Screenmode = 3` and the monitor's size selected, a size change at once
-  needs another row: after
-  the chain, `--click 54000:38,304 --click 56000:45,572` chooses
-  1024x768 and applies it; `--exit-after 64000 --screenshot` must then
-  write 1024x768, and `-v` shows `SetDisplayMode(1024, 768, 16)` after
-  the click. The TinyCC chain takes `--click 66000:38,304 --click
-  68000:45,572`.
+- A fresh user folder starts a map in mode 3 (1024x768 headless), so a
+  size change at once needs another row: after the chain, `--click
+  54000:38,292 --click 56000:45,572` chooses 800x600 and applies it;
+  `--exit-after 66000 --screenshot` must then write 800x600, and `-v`
+  shows `SetDisplayMode(800, 600, 16)` after the click. The TinyCC chain
+  takes `--click 66000:38,292 --click 68000:45,572`.
 - Native default on a 1920x1080 screen: no `display_*` in
   `settings.ini`, `-v` shows `Set window setup: ... width:1920
   height:1080`, `SetDisplayMode(1920, 1080, 16)`, and the panel has
@@ -264,9 +269,8 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
   in a Roman game. The Viking and Maya backgrounds come out garbled then,
   the original panel's too, since that game has not loaded their
   pictures; the controls are right.
-- The interface size: `Screenmode = 3` in the user folder's
-  `Config/GameSettings.cfg`, then the free game with `--set ui_scale=150
-  --set display_width=1920 --set display_height=1080`; a control's click
+- The interface size: the free game in a fresh user folder with `--set
+  ui_scale=150 --set display_width=1920 --set display_height=1080`; a control's click
   point is 1.5 times its place at 100 %. The tutorial (`--click
   10000:630,150 --click 16000:617,117`, then the gem twice) shows the
   message window.

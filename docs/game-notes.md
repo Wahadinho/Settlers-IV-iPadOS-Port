@@ -532,7 +532,9 @@ initializers that register each setting with 0x4498c0: section
 `GAMESETTINGS` (0x651b98), the key, the default, the config object in
 ECX. `f_004e7550` registers `LandscapeHardware` (key 0x655094) with 1
 (`push 1` at 0x4e7550), `f_004e75b0` registers `ObjectHardware` (key
-0x6550a8) with 0 (`push 0` at 0x4e75b0, bytes `6a 00`). So the game
+0x6550a8) with 0 (`push 0` at 0x4e75b0, bytes `6a 00`), `f_004e74f0`
+`Screenmode` (value 0x7b8d88) with 1, 800x600. The constructor only
+stores the default; `f_004e8490` reads the file later. So the game
 itself starts a fresh install in the slow mix of hardware landscape and
 software objects.
 
@@ -1030,25 +1032,12 @@ About the side panel and its last box:
   the index in a register. `f_004c0600`, `f_004cce40` and `f_004d9940`
   open dialog 2 with other callbacks and did not run in a free game.
 - GfxEngine has GUI surfaces 0 to 13 (0x18c08106). When it is set up for
-  a game, `f_18c08a40` makes all 14 at fixed sizes from the table at
-  0x18c33488 (0x1c bytes each: the lowest resolution class that needs it,
-  then width and height for up to 800x600, up to 1024x768 and larger),
+  a game, `f_18c08a40` makes them at fixed sizes from the table at
+  0x18c33470 (0x1c bytes each: width and height for up to 800x600, up to
+  1024x768 and larger, then the lowest resolution class that needs it),
   for example 9 and 13 at 210x256 and 10 at 250x20. The class is picked
-  by width **or** height (0x18c08b17 to 0x18c08b3c). Number 5 (210x40,
-  the side panel's second tab row) exists in the largest class only,
-  number 4 (210x256, the last box) in the two larger ones.
-- Each frame `f_18c08560` blits the visible GUI surfaces to the back
-  buffer, skipping those that start right of or below the output size
-  (0x18c38fd8, 0x18c38fdc). Their destination rectangles are at
-  0x18c40b88 and their sources at 0x18c40d60, 16 bytes a number, both
-  made by `f_18c08920` (cdecl, number) from the surface's rectangle cut
-  to the output size.
-- The minimap's picture is not a GUI surface: `RenderFrame` blits its
-  240x160 to the rectangle at 0x18c40940, which `f_18c04f40` makes from
-  the corner at 0x18c39070 (15,8, from `EnableMiniMap`, called once at
-  the program's start).
-- `IGfxEngine::GetOutputWidth` and `GetOutputHeight` are 0x18c05e10 and
-  0x18c05e20, `SetWidthOfLeftGuiBorder` 0x18c06db0.
+  by width **or** height (0x18c08b17 to 0x18c08b3c). Number 4 (the box at
+  0,600) needs the second class, number 5 (the box at 0,768) the largest.
   `CreateGuiSurface` (0x18c080b0) and `DestroyGuiSurface` (0x18c08270)
   make and free surfaces only while 0x18c38fca (GfxEngine's "GUI only
   mode") is set; in a game they move a surface (`SetGuiSurfacePosition`)

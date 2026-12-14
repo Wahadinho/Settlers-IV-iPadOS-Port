@@ -23,6 +23,14 @@ MOD_HOOK(HOOK_GFX_MODE_SIZE)
     return 0;
 }
 
+/* a new data folder gets mode 3, the monitor's own, where the game's 800x600 would stay until
+ * the player chose a size; a saved Screenmode still overrides it */
+MOD_REPLACE(FN_SCREENMODE_DEFAULT)
+{
+    MOD_ORIGINAL(FN_SCREENMODE_DEFAULT);
+    WD(SCREENMODE, MODE_FOR_CHOSEN_SIZE);
+}
+
 /* The GUI set's format (docs/game-notes.md, Graphics options) */
 #define SET_DIALOGS 4u                  /* dword: how many */
 #define SET_SIZE 12u

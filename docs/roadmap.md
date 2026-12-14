@@ -176,8 +176,8 @@ card is usable or `software_render` is on.
         statistics
   - [ ] The enlarged GUI is sampled nearest: at 125, 150 and 175 % some
         rows double and others do not
-- [ ] A fresh data folder starts maps at 800x600 (`Screenmode` 1), not at
-      the monitor's own mode
+- [x] A new data folder starts maps at the monitor's own mode
+      (`Screenmode` 3); a saved `Screenmode` stays
 - [ ] With all twelve rows of the menu column in use (menu state 15) the
       Patches button has no row and stays hidden
 - [ ] The render mix itself faster: GfxEngine locks its 3D surface every

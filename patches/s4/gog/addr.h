@@ -66,6 +66,8 @@
 #define HOOK_GFX_MODE_SIZE 18c106c7
 #define RENDER_CONFIG_MODE 8u
 #define MODE_FOR_CHOSEN_SIZE 3u          /* 1280x1024, the game's largest choice */
+/* the static initializer that registers Screenmode with its default, 1 (800x600) */
+#define FN_SCREENMODE_DEFAULT 004e74f0
 
 /* The graphics panel, dialog 0x24 of the people's GUI set (docs/game-notes.md, Graphics
  * options): the set goes to f_004c6f10 in EDX here */
