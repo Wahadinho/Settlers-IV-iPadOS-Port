@@ -4,6 +4,20 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.1.1 (2026-12-14)
+
+- The x86_64 Windows package runs on Windows 7 SP1, and its zip also on
+  Windows XP x64 (the installer needs Windows 7). Before Windows 10 the
+  launcher finds no updates. On XP x64, and on Windows 7 without update
+  KB2999226, the game runs slower, as the optimizing step cannot run there
+  ([#15](https://github.com/fthomys/ReSettlered4/pull/15), see
+  [docs/windows.md](docs/windows.md)).
+- Multiplayer is **experimental**: LAN games under **Multiplayer**, then
+  **LAN**, between computers that all run ReSettlered IV. So far two
+  copies on one Mac found each other and started a game. Windows, Linux
+  and games between two computers are untested.
+  [PRIVACY.md](PRIVACY.md#lan-games) says what the game sends.
+
 ## v1.1.0 (2026-12-12)
 
 - The mouse wheel zooms the map. Each notch jumps one of six levels
