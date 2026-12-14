@@ -4,6 +4,20 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.1.2 (2026-12-14)
+
+- **Interface size** from 100 to 200 %: the side panel, windows, tooltips
+  and tutorial text grow while the map keeps your resolution. Set it in
+  the launcher's **Settings** or in the game's **ReSettlered IV** menu.
+  The resolution caps it: 1080 lines take up to 180 %, 200 % needs
+  1600x1200.
+- A new data folder starts maps at your monitor's resolution instead of
+  800x600. If you have played before and never chose a size, choose one
+  once in the game's graphics panel and press Apply. The same goes for a
+  game folder that already holds the original game's `GameSettings.cfg`.
+- At wide, low sizes such as 1280x720 the side panel is complete again:
+  its second row of tabs and the box below the build menu were black.
+
 ## v1.1.1 (2026-12-14)
 
 - The x86_64 Windows package runs on Windows 7 SP1, and its zip also on
