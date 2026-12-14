@@ -214,8 +214,25 @@ hidden line naming the commit and its time, for the updates.
 | macOS | `ReSettlered4.app` in a DMG and zip for arm64 (`macos-15`) and x86_64 (`macos-15-intel`): `tcc/` and `version.txt` in `Contents/Resources`, SDL3 (for macOS 11) in `Contents/Frameworks`, `clang/`, signed ad hoc. Homebrew builds no bottles for Intel any more, so the Intel job takes clang and lld from the runner image's `llvm@18` instead of installing `llvm` and `lld` |
 
 `licenses/gcc/sources.txt` (`licenses/clang/` on arm64 Windows) records
-the exact compiler sources; notices
+the exact compiler sources, and `licenses/dlls/sources.txt` those of
+the MSYS2 DLLs beside the Windows program (libiconv on arm64); notices
 come from the installed packages or MSYS2's source archives.
+
+GPLv3 §6d and LGPL 2.1 §6 make the project answer for those sources as
+long as it offers the packages, so the GPL and LGPL ones are mirrored:
+
+- Each package job writes `dist/mirror-<system>-<arch>.txt` (URL and
+  name per archive), and every such source gets a `mirror:` line in its
+  `sources.txt`.
+- Before the release or the nightly is made, `tools/mirror-sources.sh`
+  uploads the archives the pre-release `sources` lacks. That release is
+  never the latest, so the updates pass it by.
+- Copyleft means: the licence text names the GPL (MSYS2's `%LICENSE%`,
+  Debian's `copyright`, the RPM's licence). On macOS every alternative
+  of Homebrew's SPDX licence must be a GPL, so `BSD-3-Clause OR
+  GPL-2.0-only` needs no copy.
+- `brew info` knows only a formula's newest release: `clang-bundle.sh`
+  stops when a copyleft formula has moved past the installed keg.
 
 ## Updates
 

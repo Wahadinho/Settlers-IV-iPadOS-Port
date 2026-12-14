@@ -4,10 +4,15 @@ tables under the LLVM license), stb_truetype (public domain or MIT), the
 LZMA decoder of the LZMA SDK (public domain), tinf (zlib), and the fonts
 Liberation Sans and Cinzel (SIL Open Font License 1.1). On Windows also
 parts of the MinGW-w64 runtime and its winpthreads library (MIT and
-others, see MinGW-w64-runtime.txt), and SDL3.dll may come with
-libiconv-2.dll (LGPL 2.1 or later). The source code of
-ReSettlered IV and of the libraries built into it, with the changes made to
-them, is at https://github.com/fthomys/ReSettlered4
+others, see MinGW-w64-runtime.txt). The source code of ReSettlered IV and
+of the libraries built into it, with the changes made to them, is at
+https://github.com/fthomys/ReSettlered4
+
+DLLs from MSYS2 beside the program, such as libiconv-2.dll (LGPL 2.1 or
+later) that SDL3.dll loads on arm64 Windows, have their licence notices in
+the dlls/ folder and their exact source releases in dlls/sources.txt.
+Every GPL or LGPL source there and in gcc/ or clang/ has a "mirror:" line,
+a copy kept in the release "sources" of the repository above.
 
 The gcc/ folder (Windows, Linux) contains GCC, GNU binutils and the
 libraries they need; the clang/ folder (macOS, arm64 Windows) clang and lld of LLVM

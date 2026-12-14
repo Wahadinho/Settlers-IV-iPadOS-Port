@@ -63,8 +63,9 @@ end it. Link a check program instead:
 
 `make dist` bundles the host's GCC and binutils (clang and lld on macOS
 and in MSYS2's CLANGARM64, which has no GCC), records their sources in
-`licenses/gcc/` or `licenses/clang/`, and links a small module with them
-before archiving. Set `GCC=gcc-11` for the compiler the Ubuntu CI uses.
+`licenses/gcc/` or `licenses/clang/` (the copyleft ones also in
+`dist/mirror-*.txt`, for the CI's mirror), and links a small module with
+them before archiving. Set `GCC=gcc-11` for the compiler the Ubuntu CI uses.
 On x86_64 Windows the CI packs a program built by WinLibs' GCC, `make
 MINGW=gcc-x86_64 dist` ([windows.md](windows.md#windows-xp-x64)); the gcc
 it bundles is MSYS2's either way.

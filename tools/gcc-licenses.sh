@@ -1,5 +1,27 @@
 #!/usr/bin/env bash
+# Writes OUT/sources.txt and the licence notices for the toolchain files a package
+# ships. Copyleft sources also get a line in $MIRROR_LIST, from which
+# tools/mirror-sources.sh copies them to the release "sources".
+#
+#   tools/gcc-licenses.sh windows|linux OUT FILE...
+#   tools/gcc-licenses.sh mirror URL [NAME]
 set -euo pipefail
+
+# GitHub renames assets with other characters, so the name in sources.txt would not resolve
+mirror() {
+    local url=$1 name=${2:-${1##*/}}
+    name=${name//[^A-Za-z0-9._-]/_}
+    printf '  mirror: https://github.com/%s/releases/download/sources/%s\n' \
+        "${GITHUB_REPOSITORY:-fthomys/ReSettlered4}" "$name"
+    if [ -n "${MIRROR_LIST:-}" ]; then
+        printf '%s %s\n' "$url" "$name" >> "$MIRROR_LIST"
+    fi
+}
+
+if [ "$1" = mirror ]; then
+    mirror "$2" "${3:-}"
+    exit 0
+fi
 
 system=$1
 out=$2
@@ -48,6 +70,29 @@ msys_notice() {
         msys_source_licenses "$name" "$url" "$dest"
     fi
     printf '%s %s\n  %s\n' "$package" "$version" "$url"
+    if sed -n '/^%LICENSE%$/,/^$/p' "/var/lib/pacman/local/$package-$version/desc" | grep -q GPL; then
+        mirror "$url"
+    fi
+}
+
+# the .dsc and the tarballs of a source release, as "URL NAME" lines
+launchpad_files() {
+    local api=https://api.launchpad.net/1.0 link
+    link=$(curl -fsSL --retry 3 -G "$api/ubuntu/+archive/primary" --data-urlencode ws.op=getPublishedSources \
+        --data-urlencode "source_name=$1" --data-urlencode "version=$2" --data-urlencode exact_match=true |
+        python3 -c 'import json, sys; print(json.load(sys.stdin)["entries"][0]["self_link"])')
+    curl -fsSL --retry 3 "$link?ws.op=sourceFileUrls" | python3 -c '
+import json, sys, urllib.parse
+for url in json.load(sys.stdin):
+    print(url, urllib.parse.unquote(url.rsplit("/", 1)[1]))'
+}
+
+snapshot_files() {
+    curl -fsSL --retry 3 "https://snapshot.debian.org/mr/package/$1/$2/srcfiles?fileinfo=1" | python3 -c '
+import json, sys
+d = json.load(sys.stdin)
+for r in d["result"]:
+    print("https://snapshot.debian.org/file/" + r["hash"], d["fileinfo"][r["hash"]][0]["name"])'
 }
 
 deb_owner() {
@@ -71,10 +116,22 @@ deb_notice() {
         *) echo "gcc-licenses.sh: unsupported Debian package vendor $vendor" >&2; return 1 ;;
     esac
     printf '%s %s\n  %s\n' "$package" "$version" "$url"
+    if grep -qE 'GPL|GNU (Lesser |Library )?General Public' "/usr/share/doc/${package%%:*}/copyright"; then
+        local files file name
+        if [ "$vendor" = Ubuntu ]; then
+            files=$(launchpad_files "$source" "$source_version")
+        else
+            files=$(snapshot_files "$source" "$source_version")
+        fi
+        [ -n "$files" ] || { echo "gcc-licenses.sh: no source files for $source $source_version" >&2; return 1; }
+        while read -r file name; do
+            mirror "$file" "$name"
+        done <<< "$files"
+    fi
 }
 
 rpm_notice() {
-    local package=$1 metadata version source release source_version name dest files path found=
+    local package=$1 metadata version source release source_version name dest files path url found=
     metadata=$(rpm -q --qf '%{VERSION}-%{RELEASE} %{SOURCERPM}\n' "$package")
     read -r version source <<< "$metadata"
     source_version=${source%.src.rpm}
@@ -99,8 +156,11 @@ rpm_notice() {
         echo "gcc-licenses.sh: no installed licence files for $package" >&2
         return 1
     fi
-    printf '%s %s\n  https://kojipkgs.fedoraproject.org/packages/%s/%s/%s/src/%s\n' \
-        "$package" "$version" "$name" "$source_version" "$release" "$source"
+    url=https://kojipkgs.fedoraproject.org/packages/$name/$source_version/$release/src/$source
+    printf '%s %s\n  %s\n' "$package" "$version" "$url"
+    if rpm -q --qf '%{LICENSE}' "$package" | grep -q GPL; then
+        mirror "$url"
+    fi
 }
 
 if [ "$system" = windows ]; then

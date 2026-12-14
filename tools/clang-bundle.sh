@@ -106,9 +106,27 @@ if [ -n "$licenses" ]; then
         for l in "$keg"/LICENSE* "$keg"/LICENCE* "$keg"/COPYING* "$keg"/NOTICE*; do
             [ -f "$l" ] && cp "$l" "$licenses/$formula-${l##*/}"
         done
-        url=$(brew info --json=v2 "$formula" | python3 -c \
-            'import json, sys; f = json.load(sys.stdin)["formulae"][0]; print(f["homepage"], f["urls"]["stable"]["url"])')
-        echo "$formula $version: $url" >> "$licenses/sources.txt"
+        # copyleft: every alternative of the SPDX licence is a GPL (zstd's "BSD-3-Clause OR GPL-2.0-only" is not)
+        info=$(brew info --json=v2 "$formula" | python3 -c '
+import json, sys
+f = json.load(sys.stdin)["formulae"][0]
+v = f["versions"]["stable"] + ("_%d" % f["revision"] if f["revision"] else "")
+copyleft = bool(f["license"]) and all("GPL" in a for a in f["license"].split(" OR "))
+print(v, int(copyleft), f["homepage"], f["urls"]["stable"]["url"])')
+        read -r stable copyleft homepage url <<< "$info"
+        # brew info knows only the formula's current release, which can be newer than the keg
+        if [ "$stable" != "$version" ]; then
+            if [ "$copyleft" = 1 ]; then
+                echo "clang-bundle.sh: $formula $version is installed, but its formula is at $stable now" >&2
+                exit 1
+            fi
+            echo "$formula $version: $homepage" >> "$licenses/sources.txt"
+            continue
+        fi
+        echo "$formula $version: $homepage $url" >> "$licenses/sources.txt"
+        if [ "$copyleft" = 1 ]; then
+            "$(dirname "$0")/gcc-licenses.sh" mirror "$url" >> "$licenses/sources.txt"
+        fi
     done
 fi
 echo "clang-bundle.sh: $(du -sh "$out" | cut -f1) in $out"

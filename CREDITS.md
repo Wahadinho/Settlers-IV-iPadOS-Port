@@ -21,7 +21,9 @@ ReSettlered IV contains none of it: every player brings their own copy.
 
 - SDL3 (zlib): on Linux and macOS built from its source release, on
   x86_64 Windows the `SDL3.dll` of SDL's release
-  (`SDL3-devel-3.4.22-mingw.zip`), on arm64 Windows MSYS2's.
+  (`SDL3-devel-3.4.22-mingw.zip`), on arm64 Windows MSYS2's with the
+  DLLs it loads, such as libiconv (LGPL 2.1 or later). Those MSYS2 DLLs
+  have their notices and exact sources in the package's `licenses/dlls/`.
 - On Windows the program contains parts of the MinGW-w64 runtime and, on
   x86_64 where [WinLibs](https://winlibs.com/)' GCC builds it, its
   winpthreads library (MIT and others): `licenses/MinGW-w64-runtime.txt`
@@ -29,7 +31,8 @@ ReSettlered IV contains none of it: every player brings their own copy.
   MSYS2's clang.
 - On Windows and Linux, GCC and binutils for the optimized module: from
   MSYS2 UCRT64 on x86_64 Windows, from Ubuntu 22.04 on Linux. The
-  package's `licenses/gcc/sources.txt` lists the exact sources.
+  package's `licenses/gcc/sources.txt` lists the exact sources, with a
+  copy of each in the repository's release `sources`.
 - On arm64 Windows, clang, ld.lld and llvm-dlltool from MSYS2 CLANGARM64
   with the DLLs they load (LLVM, libc++, libxml2, libiconv, zlib, zstd,
   libffi); `licenses/clang/sources.txt` lists the exact sources.

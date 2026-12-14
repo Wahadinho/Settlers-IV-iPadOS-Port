@@ -239,6 +239,13 @@ card is usable or `software_render` is on.
       MSYS2's CLANGARM64 for the hot module and updates, built by the CI
 - [ ] The arm64 package on a real arm64 Windows device: setup, hot
       module, play, an update
+- [x] The MSYS2 DLLs in the Windows packages with their notices and exact
+      sources (`licenses/dlls/`)
+- [ ] `licenses/dlls/` looked at in a CI-built arm64 package
+- [x] The GPL and LGPL sources the packages name copied to the release
+      `sources` by the CI (`tools/mirror-sources.sh`)
+- [ ] The first CI run that fills the release `sources`, and a look at
+      the `mirror:` links in each package's `sources.txt`
 - [x] The game on 32-bit Windows, without the launcher: x86_32, and arm32
       as far as the build ([windows.md](windows.md))
 - [ ] macOS

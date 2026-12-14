@@ -32,6 +32,9 @@ case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) system=windows ;;
     *) echo "package.sh: no package for $(uname -s) yet" >&2; exit 1 ;;
 esac
+# the copyleft sources the CI copies to the release "sources" (tools/mirror-sources.sh)
+export MIRROR_LIST=$out/mirror-$system-${MSYSTEM:-$(uname -m)}.txt
+: > "$MIRROR_LIST"
 exe=$build/resettlered4-tcc
 [ "$system" = windows ] && exe=$exe.exe
 for f in "$exe" "$build/tcc/.stamp"; do
@@ -139,6 +142,7 @@ windows)
     # MSYS2 (libiconv), from the import tables; the DLLs Windows has itself are in neither
     bins=("$(pkg-config --variable=prefix sdl3)/bin" "${MINGW_PREFIX:-/ucrt64}/bin")
     todo=("$exe")
+    msys_dlls=()
     while [ ${#todo[@]} -gt 0 ]; do
         file=${todo[0]}
         todo=("${todo[@]:1}")
@@ -147,6 +151,10 @@ windows)
                 if [ -e "$bin/$name" ] && [ ! -e "$dir/$name" ]; then
                     cp "$bin/$name" "$dir/"
                     todo+=("$bin/$name")
+                    # SDL's own SDL3.dll belongs to no MSYS2 package; SDL3-zlib.txt covers it
+                    if pacman -Qoq -- "$(cygpath -u "$bin/$name")" >/dev/null 2>&1; then
+                        msys_dlls+=("$(cygpath -u "$bin/$name")")
+                    fi
                 fi
             done
         done
@@ -159,8 +167,9 @@ windows)
     lic=${MINGW_PREFIX:-/ucrt64}/share/licenses
     cp "$lic/crt/COPYING.MinGW-w64-runtime.txt" "$dir/licenses/MinGW-w64-runtime.txt"
     cp "$lic/winpthreads/COPYING" "$dir/licenses/winpthreads-MIT.txt"
-    if [ -e "$dir/libiconv-2.dll" ]; then
-        cp "${MINGW_PREFIX:-/ucrt64}/share/licenses/libiconv/COPYING.LIB" "$dir/licenses/libiconv-LGPL-2.1.txt"
+    # an LGPL DLL such as libiconv needs its exact source release named, not only its notice
+    if [ ${#msys_dlls[@]} -gt 0 ]; then
+        "$root/tools/gcc-licenses.sh" windows "$dir/licenses/dlls" "${msys_dlls[@]}"
     fi
     # MSYS2 has gcc for x86_64 only; its CLANG environments bring clang
     case ${MSYSTEM:-UCRT64} in

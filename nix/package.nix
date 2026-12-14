@@ -89,7 +89,7 @@ stdenv.mkDerivation {
   meta = {
     description = "Static recompilation of Die Siedler IV Gold (bring your own GOG copy)";
     homepage = "https://github.com/fthomys/ReSettlered4";
-    license = lib.licenses.gpl3Only;
+    license = lib.licenses.gpl3Plus;
     mainProgram = "resettlered4";
     platforms = [
       "x86_64-linux"

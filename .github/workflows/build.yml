@@ -7,7 +7,8 @@
 # (v0.1.0) makes a GitHub release. Its notes are made by
 # tools/release-notes.sh from the version's section of CHANGELOG.md and
 # packaging/release-notes.md; a tag without that section stops the run
-# before the builds. No game files are involved: the program translates
+# before the builds. Both first copy the GPL and LGPL sources the packages
+# name to the release "sources" (tools/mirror-sources.sh). No game files are involved: the program translates
 # the player's copy on their machine.
 name: Build
 
@@ -114,6 +115,11 @@ jobs:
           path: dist/ReSettlered4-${{ needs.version.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
           archive: false
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/mirror-*.txt
+          archive: false
+          if-no-files-found: error
 
   macos:
     needs: version
@@ -171,6 +177,11 @@ jobs:
         with:
           name: ReSettlered4-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}.zip
           path: dist/ReSettlered4-${{ needs.version.outputs.version }}-macos-${{ matrix.arch }}.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/mirror-*.txt
+          archive: false
           if-no-files-found: error
 
   # Windows 10 and 11, 7 and XP x64: WinLibs' GCC links the program against msvcrt.dll,
@@ -252,6 +263,11 @@ jobs:
         with:
           name: ReSettlered4-${{ needs.version.outputs.version }}-windows-x86_64.zip
           path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-x86_64.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/mirror-*.txt
+          archive: false
           if-no-files-found: error
 
   # Windows 95 to XP: SDL3 built for them from sdl3/, and the program's code compiled and
@@ -360,6 +376,11 @@ jobs:
           name: ReSettlered4-${{ needs.version.outputs.version }}-windows-arm64.zip
           path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-arm64.zip
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/mirror-*.txt
+          archive: false
+          if-no-files-found: error
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -374,6 +395,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # before the packages appear: the GPL sources they name must be there first
+      - name: Sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/mirror-sources.sh dist/mirror-*.txt
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -416,6 +442,11 @@ jobs:
         with:
           path: dist
           merge-multiple: true
+      # before the packages appear: the GPL sources they name must be there first
+      - name: Sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/mirror-sources.sh dist/mirror-*.txt
       - name: Nightly
         env:
           GH_TOKEN: ${{ github.token }}
