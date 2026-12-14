@@ -59,7 +59,7 @@ typedef struct {
     int lan_test;               /* --lan-test N: copy N (1 to 9) of a LAN on 127.0.0.1 (win32/ws2_32.c) */
     char **argv;                /* the command line, for a restart */
 } Options;
-extern Options opt;
+extern RT_DATA Options opt;
 /* The game's exit code that has the launcher start it again (the Patches page in the
  * game); without the launcher, rt_restart starts the program itself. */
 #define RT_EXIT_RESTART 75

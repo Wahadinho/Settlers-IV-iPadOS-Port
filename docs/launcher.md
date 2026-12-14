@@ -159,11 +159,13 @@ while the game is played.
   configs (`"hot"`), with every function they jump into
   ([development.md](development.md#measuring)).
 - The compiler runs with `-nostdinc` (TinyCC's headers) and `-nostdlib` at
-  `-O1`. On Windows the module imports the runtime from the program and
-  the C functions from `ucrtbase.dll` through import libraries `dlltool`
-  (`llvm-dlltool` beside clang) makes from `exports[]` in `module_tcc.c`;
-  its entry point is in `link.c`. On Linux the program exports its
-  symbols with `-rdynamic`.
+  `-O1`. On Windows the module imports everything from the program,
+  through import libraries `dlltool` (`llvm-dlltool` beside clang) makes
+  from `module_tcc.c`: the runtime from `exports[]`, the C functions as the
+  program's `s4r_crt_*` wrappers (`CRT_IMPORTS`), so the module works with
+  whichever C library the program has (`msvcrt.dll` or `ucrtbase.dll`).
+  Its entry point is in `link.c`. On Linux the program exports its symbols
+  with `-rdynamic`.
 - On Windows the compiler starts through `host_run_hidden`
   (`CREATE_NO_WINDOW`), so no console window opens per file.
 - The package for arm64 Windows brings MSYS2's clang, ld.lld and
@@ -191,7 +193,7 @@ Every job stops after 20 minutes.
 
 | Windows job | What it does |
 |---|---|
-| `windows-x86_64` | `make tcc` in MSYS2's UCRT64, `tools/package.sh` with gcc, the installer |
+| `windows-x86_64` | `make MINGW=gcc-x86_64 dist` with WinLibs' GCC and SDL's `SDL3.dll` ([windows.md](windows.md#windows-xp-x64)), the installer, `make test` |
 | `windows-x86_32` | SDL3 from `sdl3/` and the program's code with MinGW-Builds' GCC (`make objects`), `make test`; no package, as x86_32 has no launcher |
 | `windows-arm64` | `make tcc` and `make test` in MSYS2's CLANGARM64 on `windows-11-arm`, `tools/package.sh` with clang, the installer (`/DArch=arm64`, after updating the image's older Inno Setup) |
 
@@ -207,7 +209,7 @@ hidden line naming the commit and its time, for the updates.
 
 | System | Package |
 |---|---|
-| Windows | an Inno Setup installer (`packaging/windows/installer.iss`) into `%LOCALAPPDATA%\Programs\ReSettlered4` without administrator rights, German or English, asking on uninstall before it deletes the data folder; and a zip. For x86_64 both carry `gcc/`, for arm64 `clang/`. |
+| Windows | an Inno Setup installer (`packaging/windows/installer.iss`) into `%LOCALAPPDATA%\Programs\ReSettlered4` without administrator rights, German or English, asking on uninstall before it deletes the data folder; and a zip. For x86_64 both carry `gcc/`, for arm64 `clang/`. The x86_64 program uses `msvcrt.dll`, so its zip runs from XP x64 on and its installer from Windows 7 on ([windows.md](windows.md#limits)). |
 | Linux | an AppImage (`packaging/linux/resettlered4.desktop`) and a tar.gz with SDL3 in `lib/`, for x86_64 (`ubuntu-22.04`) and aarch64 (`ubuntu-22.04-arm`), with GCC 11 |
 | macOS | `ReSettlered4.app` in a DMG and zip for arm64 (`macos-15`) and x86_64 (`macos-15-intel`): `tcc/` and `version.txt` in `Contents/Resources`, SDL3 (for macOS 11) in `Contents/Frameworks`, `clang/`, signed ad hoc. Homebrew builds no bottles for Intel any more, so the Intel job takes clang and lld from the runner image's `llvm@18` instead of installing `llvm` and `lld` |
 

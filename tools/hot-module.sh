@@ -20,16 +20,16 @@ start=$SECONDS
 JOBS=$(( $(nproc) * 3 / 4 )); [ "$JOBS" -ge 1 ] || JOBS=1
 ls "$H"/code_*.c "$H/link.c" | xargs -P "$JOBS" -I{} sh -c "gcc $FLAGS -c -o $H/obj/\$(basename {} .c).o {}"
 if [ "$OUT" = hot.dll ]; then
-    # imports from the program (G and V in exports[], V a variable) and from ucrtbase.dll
-    # (crt_imports[]), read from module_tcc.c so the lists cannot drift apart
+    # imports from the program: G and V in exports[] (V a variable), and CRT_IMPORTS, the C
+    # functions as s4r_crt_*; read from module_tcc.c so the lists cannot drift apart
     { echo EXPORTS
       grep -v '^#define' "$SRC" | grep -o '\b[GV]([a-z_0-9]*)' | sed 's/^G(\(.*\))$/\1/; s/^V(\(.*\))$/\1 DATA/'
     } > "$H/obj/program.def"
     { echo EXPORTS
-      sed -n '/crt_imports\[\] = {/,/};/p' "$SRC" | grep -o '"[a-z_0-9]*"' | tr -d '"'
+      sed -n 's/^ *F([^,]*, *\([a-z_0-9]*\),.*/\1 == s4r_crt_\1/p' "$SRC"
     } > "$H/obj/crt.def"
     dlltool -D "$EXE" -d "$H/obj/program.def" -l "$H/obj/libprogram.a"
-    dlltool -D ucrtbase.dll -d "$H/obj/crt.def" -l "$H/obj/libcrt.a"
+    dlltool -D "$EXE" -d "$H/obj/crt.def" -l "$H/obj/libcrt.a"
     # link.c brings its own entry point, so no C runtime start files
     gcc -nostdlib -shared -Wl,-e,DllMainCRTStartup -o "$H/$OUT" "$H"/obj/*.o -L"$H/obj" -lprogram -lcrt
 else

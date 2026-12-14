@@ -5,9 +5,9 @@
 #   tools/package.sh VERSION [OUTDIR]
 #
 #   Windows  OUTDIR/ReSettlered4/ and OUTDIR/ReSettlered4-VERSION-windows-ARCH.zip:
-#            x86_64 from MSYS2's UCRT64 with gcc for the hot module, arm64 from
-#            CLANGARM64 with clang; Inno Setup makes the installer from the folder
-#            (packaging/windows/installer.iss)
+#            x86_64 from MSYS2's UCRT64 (or make dist MINGW=gcc-x86_64 for WinLibs' GCC)
+#            with gcc for the hot module, arm64 from CLANGARM64 with clang; Inno Setup
+#            makes the installer from the folder (packaging/windows/installer.iss)
 #   Linux    OUTDIR/ReSettlered4-VERSION-linux-ARCH.AppImage and .tar.gz (x86_64
 #            or aarch64; appimagetool from $APPIMAGETOOL or the PATH)
 #   macOS    OUTDIR/ReSettlered4-VERSION-macos-ARCH.dmg and .zip (arm64 or x86_64), with
@@ -135,24 +135,30 @@ windows)
     mkdir -p "$dir"
     cp "$exe" "$dir/ReSettlered4.exe"
     cp "$root/recomplauncher.json" "$dir/"
-    # SDL3 and what it needs of MSYS2 (libiconv), from the import tables; the
-    # DLLs Windows has itself are not in MSYS2's bin
-    bin=${MINGW_PREFIX:-/ucrt64}/bin
+    # SDL3 from its pkg-config prefix (MSYS2's or SDL's archive) and what it needs of
+    # MSYS2 (libiconv), from the import tables; the DLLs Windows has itself are in neither
+    bins=("$(pkg-config --variable=prefix sdl3)/bin" "${MINGW_PREFIX:-/ucrt64}/bin")
     todo=("$exe")
     while [ ${#todo[@]} -gt 0 ]; do
         file=${todo[0]}
         todo=("${todo[@]:1}")
         for name in $(objdump -p "$file" | awk '/DLL Name:/ {print $3}' | tr -d '\r'); do
-            if [ -e "$bin/$name" ] && [ ! -e "$dir/$name" ]; then
-                cp "$bin/$name" "$dir/"
-                todo+=("$bin/$name")
-            fi
+            for bin in "${bins[@]}"; do
+                if [ -e "$bin/$name" ] && [ ! -e "$dir/$name" ]; then
+                    cp "$bin/$name" "$dir/"
+                    todo+=("$bin/$name")
+                fi
+            done
         done
     done
-    [ -e "$dir/SDL3.dll" ] || { echo "package.sh: SDL3.dll not found in $bin" >&2; exit 1; }
+    [ -e "$dir/SDL3.dll" ] || { echo "package.sh: SDL3.dll not found in ${bins[*]}" >&2; exit 1; }
     echo "package.sh: DLLs: $(cd "$dir" && ls *.dll | tr '\n' ' ')"
     resources "$dir"
     licenses "$dir"
+    # linked into every MinGW program, winpthreads into WinLibs' (MINGW=gcc-x86_64)
+    lic=${MINGW_PREFIX:-/ucrt64}/share/licenses
+    cp "$lic/crt/COPYING.MinGW-w64-runtime.txt" "$dir/licenses/MinGW-w64-runtime.txt"
+    cp "$lic/winpthreads/COPYING" "$dir/licenses/winpthreads-MIT.txt"
     if [ -e "$dir/libiconv-2.dll" ]; then
         cp "${MINGW_PREFIX:-/ucrt64}/share/licenses/libiconv/COPYING.LIB" "$dir/licenses/libiconv-LGPL-2.1.txt"
     fi

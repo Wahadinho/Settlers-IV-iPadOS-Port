@@ -334,11 +334,13 @@ endif
 objects: $(RECOMP) $(RT_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
 
 # the package for players of this system (tools/package.sh) in dist/; on Windows
-# Inno Setup then makes the installer from it (packaging/windows/installer.iss)
+# Inno Setup then makes the installer from it (packaging/windows/installer.iss). The
+# x86_64 program may come from WinLibs' GCC (MINGW=gcc-x86_64, for XP x64); the compiler
+# the package brings for the hot module is MSYS2's either way, whose packages list its licenses.
 VERSION ?= $(REV)
 dist: tcc
-	$(if $(MINGW),$(error make dist packs the program of MSYS2's compiler, not of MINGW=$(MINGW)))
-	tools/package.sh $(VERSION) dist
+	$(if $(filter-out gcc-x86_64,$(MINGW)),$(error make dist packs the program of MSYS2's compiler or MINGW=gcc-x86_64, not of MINGW=$(MINGW)))
+	BUILD=$(BUILD) tools/package.sh $(VERSION) dist
 
 # the hot module gcc builds from gen/hot/ links against the program's runtime
 ifdef MSVC

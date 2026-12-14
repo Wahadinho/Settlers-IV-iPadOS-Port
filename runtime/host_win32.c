@@ -579,6 +579,9 @@ bool host_run_hidden(const char *const *args, const char *dir_first, char **out,
     si.StartupInfo.hStdOutput = wr;
     si.StartupInfo.hStdError = wr;
     si.lpAttributeList = list;
+    /* A program Windows cannot load (the package's gcc on XP x64) would wait for a click on
+     * an error box; children inherit this mode and fail with a code instead. */
+    SetErrorMode(SetErrorMode(SEM_FAILCRITICALERRORS) | SEM_FAILCRITICALERRORS);
     if (win9x) {
         STARTUPINFOA ansi_si = {0};
         ansi_si.cb = sizeof ansi_si;

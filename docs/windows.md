@@ -1,7 +1,7 @@
 # Windows builds
 
-Players get the x86_64 program, built by GCC as
-[development.md](development.md#setup) says, and the arm64 one, built by
+Players get the x86_64 program, built by WinLibs' GCC as
+[Windows XP x64](#windows-xp-x64) says, and the arm64 one, built by
 Clang in MSYS2's CLANGARM64 on arm64 Windows ([Building](#building)).
 `make` also takes other compilers, and builds for x86_32 and arm32.
 Some of the builds run on [older Windows](#older-windows).
@@ -73,9 +73,10 @@ Each target has its own MSYS2 shell and packages:
 | arm64 | arm64 Windows | CLANGARM64 | `pacman -S --needed make git zip diffutils mingw-w64-clang-aarch64-clang mingw-w64-clang-aarch64-pkgconf mingw-w64-clang-aarch64-sdl3 mingw-w64-clang-aarch64-python` |
 
 `make MINGW=...` builds into a folder of its own, such as
-`build/llvm-arm64`, and cannot make packages (`make dist`). The arm64
-package comes from `make dist` in CLANGARM64, with clang for the hot
-module, as MSYS2 has no GCC for arm64.
+`build/llvm-arm64`. Of these builds only `MINGW=gcc-x86_64` makes packages
+(`make dist`, [Windows XP x64](#windows-xp-x64)). The arm64 package comes
+from `make dist` in CLANGARM64, with clang for the hot module, as MSYS2
+has no GCC for arm64.
 
 ### Visual Studio's Clang
 
@@ -111,7 +112,8 @@ cmake --build sdl3-arm32 --target install
 | Target | What it lacks |
 |---|---|
 | x86_32, arm32 | The launcher and packages, as the bundled TinyCC compiles for 64-bit processors only. |
-| x86_64 on Windows 7 | Direct3D 12, so without a Vulkan driver the game draws in software. Builds with UCRT, as MSYS2's GCC makes them, need Microsoft's update KB2999226 there. |
+| x86_64 on Windows 7 | Direct3D 12, so without a Vulkan driver the game draws in software. Builds with UCRT, as MSYS2's GCC makes them, need Microsoft's update KB2999226 there; the package for players runs without it, its gcc does not ([Windows XP x64](#windows-xp-x64)). Updates: the launcher fetches them with the `curl` that Windows ships from Windows 10 on. |
+| x86_64 on XP x64 | What Windows 7 lacks, and the installer, as Inno Setup needs Windows 7: the package's zip runs, without the hot module. |
 
 ## Older Windows
 
@@ -122,7 +124,7 @@ use it draws in software.
 |---|---|---|
 | Windows 95 OSR2.1, 98 SE, NT 4 SP6, 2000 SP4 | `make MINGW=gcc-x86_32` | [built for them](#sdl3-for-windows-95-to-2000) |
 | Windows XP | `make MINGW=gcc-x86_32` | SDL's `mingw` archive, as for every x86_32 build |
-| Windows XP x64 | [`make MINGW=gcc-x86_64`](#windows-xp-x64), for the launcher `make tcc` | SDL's `mingw` archive |
+| Windows XP x64 | [`make MINGW=gcc-x86_64`](#windows-xp-x64), for the launcher `make tcc`; or the zip of the package for players | SDL's `mingw` archive |
 
 The PC needs `resettlered4.exe` and `SDL3.dll` from the build folder. On Windows
 95 the game's own `Exe/MSVCRT.DLL` belongs next to them, as the system's is too
@@ -152,12 +154,19 @@ SDL3_X86_32_PREFIX=C:/Libraries/SDL3-old make MINGW=gcc-x86_32 BUILD=build/old-w
 
 ### Windows XP x64
 
-MSYS2's SDL3 and GCC need a newer Windows, so the compiler is WinLibs' and SDL3
-the `x86_64-w64-mingw32` folder of SDL's archive:
+MSYS2's SDL3 and GCC need a newer Windows, so the compiler is
+[WinLibs](https://winlibs.com/)' (MSVCRT) and SDL3 the `x86_64-w64-mingw32`
+folder of SDL's archive. The CI makes the x86_64 package this way (`make
+dist`), so its zip runs on XP x64 and its installer from Windows 7 on:
 
 ```
-PKG_CONFIG_PATH=C:/Libraries/SDL3-3.4.22/x86_64-w64-mingw32/lib/pkgconfig make MINGW=gcc-x86_64
+PKG_CONFIG_PATH=C:/Libraries/SDL3-3.4.22/x86_64-w64-mingw32/lib/pkgconfig make MINGW=gcc-x86_64 dist
 ```
+
+The package's `gcc/` stays MSYS2's, as its license notices come from MSYS2's
+packages. It does not start on XP x64, nor on Windows 7 without Microsoft's
+update KB2999226: the launcher then says once that the faster code could not
+be built, and TinyCC compiles all of the game code, which is slower.
 
 ### Limits of Windows 95 and 98
 

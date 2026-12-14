@@ -121,7 +121,10 @@ installer. After setup, press **Play** to open the game directly. See
 3. Press **Play**.
 
 The `.zip` of the same release runs from any folder; for an update it
-opens the release's page.
+opens the release's page. The x86_64 zip also runs on Windows XP x64;
+its installer needs Windows 7 or newer. Before Windows 10 the launcher finds
+no updates, and on XP x64 and on a Windows 7 without update KB2999226 the
+game runs slower, as the optimizing step cannot run there.
 
 ### Linux
 1. Download `ReSettlered4-<version>-linux-x86_64.AppImage`

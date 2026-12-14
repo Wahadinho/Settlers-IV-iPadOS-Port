@@ -2,8 +2,10 @@ ReSettlered IV is under the GNU General Public License 3 or later. Built into
 it: SDL3 (zlib), TinyCC as libtcc (LGPL 2.1 or later), Capstone (BSD, with
 tables under the LLVM license), stb_truetype (public domain or MIT), the
 LZMA decoder of the LZMA SDK (public domain), tinf (zlib), and the fonts
-Liberation Sans and Cinzel (SIL Open Font License 1.1). On Windows,
-SDL3.dll comes with libiconv-2.dll (LGPL 2.1 or later). The source code of
+Liberation Sans and Cinzel (SIL Open Font License 1.1). On Windows also
+parts of the MinGW-w64 runtime and its winpthreads library (MIT and
+others, see MinGW-w64-runtime.txt), and SDL3.dll may come with
+libiconv-2.dll (LGPL 2.1 or later). The source code of
 ReSettlered IV and of the libraries built into it, with the changes made to
 them, is at https://github.com/fthomys/ReSettlered4
 

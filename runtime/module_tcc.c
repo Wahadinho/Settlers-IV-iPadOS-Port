@@ -54,13 +54,40 @@ static const struct {
 #undef V
 
 #ifdef _WIN32
-/* what the hot module takes from the C library (ucrtbase.dll on Windows): runtime/tcclibc's;
- * elsewhere the process's C library supplies them when the module is loaded */
-static const char *const crt_imports[] = {
-    "memcpy", "memmove", "memset", "memcmp", "fabs", "floor", "ceil", "trunc", "nearbyint", "sqrt", "sin", "cos",
-    "tan", "atan2", "exp2", "log2", "remainder", "frexp", "ldexp", "scalbn", "ilogb",
-};
-#endif
+/* What the hot module takes from the C library (runtime/tcclibc's), it imports from the
+ * program as s4r_crt_*: the program's C library may be msvcrt.dll, which lacks the C99
+ * functions, and ucrtbase.dll is missing on Windows 7 without its update. Elsewhere the
+ * process's C library supplies them when the module is loaded. */
+#define CRT_IMPORTS(F) \
+    F(void *, memcpy, (void *d, const void *s, size_t n), (d, s, n)) \
+    F(void *, memmove, (void *d, const void *s, size_t n), (d, s, n)) \
+    F(void *, memset, (void *d, int c, size_t n), (d, c, n)) \
+    F(int, memcmp, (const void *a, const void *b, size_t n), (a, b, n)) \
+    F(double, fabs, (double x), (x)) \
+    F(double, floor, (double x), (x)) \
+    F(double, ceil, (double x), (x)) \
+    F(double, trunc, (double x), (x)) \
+    F(double, nearbyint, (double x), (x)) \
+    F(double, sqrt, (double x), (x)) \
+    F(double, sin, (double x), (x)) \
+    F(double, cos, (double x), (x)) \
+    F(double, tan, (double x), (x)) \
+    F(double, atan2, (double y, double x), (y, x)) \
+    F(double, exp2, (double x), (x)) \
+    F(double, log2, (double x), (x)) \
+    F(double, remainder, (double x, double y), (x, y)) \
+    F(double, frexp, (double x, int *e), (x, e)) \
+    F(double, ldexp, (double x, int e), (x, e)) \
+    F(double, scalbn, (double x, int e), (x, e)) \
+    F(int, ilogb, (double x), (x))
+#define CRT_WRAPPER(ret, name, params, args) \
+    __declspec(dllexport) ret s4r_crt_##name params { return name args; }
+CRT_IMPORTS(CRT_WRAPPER)
+#define CRT_NAME(ret, name, params, args) #name,
+static const char *const crt_imports[] = {CRT_IMPORTS(CRT_NAME)};
+#undef CRT_WRAPPER
+#undef CRT_NAME
+#endif // _WIN32
 
 static void on_error(void *opaque, const char *msg)
 {
@@ -642,10 +669,12 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
             len += (size_t)snprintf(def + len, cap - len, "%s%s\n", exports[i].name,
                                     exports[i].use == FOR_GEN_DATA ? " DATA" : "");
     ok = ok && import_lib(bin, clang, obj, self_name, "program", def, err, errsz);
+    /* memcpy == s4r_crt_memcpy: the module's memcpy is the program's s4r_crt_memcpy */
     len = (size_t)snprintf(def, cap, "EXPORTS\n");
-    for (size_t i = 0; i < sizeof crt_imports / sizeof crt_imports[0]; i++)
-        len += (size_t)snprintf(def + len, cap - len, "%s\n", crt_imports[i]);
-    ok = ok && import_lib(bin, clang, obj, "ucrtbase.dll", "crt", def, err, errsz);
+    for (size_t i = 0; i < sizeof crt_imports / sizeof crt_imports[0]; i++) {
+        len += (size_t)snprintf(def + len, cap - len, "%s == s4r_crt_%s\n", crt_imports[i], crt_imports[i]);
+    }
+    ok = ok && import_lib(bin, clang, obj, self_name, "crt", def, err, errsz);
     free(def);
     snprintf(prog_lib, sizeof prog_lib, "%s/libprogram.a", obj);
     snprintf(crt_lib, sizeof crt_lib, "%s/libcrt.a", obj);

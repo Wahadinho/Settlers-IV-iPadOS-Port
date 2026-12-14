@@ -217,7 +217,12 @@ card is usable or `software_render` is on.
 - [x] Windows builds with Clang, Visual Studio's or LLVM-MinGW, for
       x86_64 and arm64 ([windows.md](windows.md))
 - [x] The x86_64 build on Windows 7 ([windows.md](windows.md#limits))
-- [ ] The packages for players on Windows 7
+- [x] The Windows package on Windows 7 and, as a zip, on XP x64: the
+      program from WinLibs' GCC with SDL's `SDL3.dll`
+      ([windows.md](windows.md#windows-xp-x64))
+- [x] The installer on Windows 7 SP1, also without KB2999226
+- [ ] The hot module on XP x64 and on Windows 7 without KB2999226: a gcc
+      in the package that starts there
 - [x] The game on Windows 95, 98, NT 4, 2000, XP, and XP x64
       ([windows.md](windows.md#older-windows))
 - [ ] Sound on Windows 95

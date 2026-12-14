@@ -65,6 +65,9 @@ end it. Link a check program instead:
 and in MSYS2's CLANGARM64, which has no GCC), records their sources in
 `licenses/gcc/` or `licenses/clang/`, and links a small module with them
 before archiving. Set `GCC=gcc-11` for the compiler the Ubuntu CI uses.
+On x86_64 Windows the CI packs a program built by WinLibs' GCC, `make
+MINGW=gcc-x86_64 dist` ([windows.md](windows.md#windows-xp-x64)); the gcc
+it bundles is MSYS2's either way.
 On macOS `LLVM_PREFIX` and `LLD_PREFIX` take clang and lld from another
 keg than Homebrew's `llvm` and `lld`, as the Intel CI does
 ([launcher.md](launcher.md#packages-and-ci)).
