@@ -804,6 +804,7 @@ static void start_game(void)
         fatal("out of memory");
     opt.gen_dir = gen_path;
     opt.verbose += settings_get(SET_LOG, 0);
+    rt_log("launcher: handing over to the game in this process");
 }
 #else
 /* the game appends its lines to the log file itself; the console sees them only through here */
@@ -867,7 +868,8 @@ static void start_game(void)
         show_error(text, SDL_GetError());
         return;
     }
-    rt_log("launcher: started the game");
+    rt_log("launcher: handing over to the game process %lld; its lines count from its own start",
+           (long long)SDL_GetNumberProperty(SDL_GetProcessProperties(child.proc), SDL_PROP_PROCESS_PID_NUMBER, 0));
     child.out = SDL_GetProcessOutput(child.proc);
     child.len = 0;
     child.fatal_msg[0] = 0;
