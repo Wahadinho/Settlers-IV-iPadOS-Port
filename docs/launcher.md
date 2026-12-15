@@ -136,9 +136,10 @@ language that needs more adds them there.
 
 Play translates first when `gen/source.txt` is out of date, then starts
 the program again with the window's options and `-g GAME --gen DATA/gen
---launched`. The window hides, reads what the game prints, and shows a
-`[fatal]` line or an exit code other than 0 in its error window when the
-game ends. Both append to `resettlered4.log`.
+--launched`. The window hides, reads what the game prints, passes it on to its own
+console, and shows a `[fatal]` line or an exit code other than 0 in its
+error window when the game ends. Both append to `resettlered4.log`; the
+game's lines count their seconds from its own start.
 
 The translation runs as `resettlered4-tcc --translate GAME OUT` in a
 process of its own: the recompiler never frees its memory, and a crash in

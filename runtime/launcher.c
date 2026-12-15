@@ -806,8 +806,13 @@ static void start_game(void)
     opt.verbose += settings_get(SET_LOG, 0);
 }
 #else
+/* the game appends its lines to the log file itself; the console sees them only through here */
 static void game_line(const char *s)
 {
+    if (s[0]) {
+        fprintf(stderr, "%s\n", s);
+        fflush(stderr);
+    }
     if (!strncmp(s, "[fatal] ", 8) && !child.fatal_msg[0])
         snprintf(child.fatal_msg, sizeof child.fatal_msg, "%.1000s", s + 8);
 }
