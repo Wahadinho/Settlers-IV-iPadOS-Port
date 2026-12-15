@@ -64,14 +64,17 @@ extern RT_DATA Options opt;
  * game); without the launcher, rt_restart starts the program itself. */
 #define RT_EXIT_RESTART 75
 void rt_restart(void);
-/* version.c: the git revision ("+" for changes not committed) and the
- * commit's time in seconds */
+/* version.c: the git revision ("+" for changes not committed), the
+ * commit's time and the build's in seconds */
 extern const char rt_revision[];
-extern const long long rt_revision_time;
+extern const long long rt_revision_time, rt_build_time;
 /* what the player reads: "v1.0.5 (2601b5e)" in a release, else rt_revision */
 extern const char rt_version[];
-/* "ReSettlered IV - Windows x86_64 - <rt_version>", as the launcher and the game's main menu show it */
-const char *rt_build_line(void);
+/* local time or UTC: day, month, year with the separator between them, or year-month-day for 0 */
+void rt_date_text(long long seconds, char separator, bool utc, char *out, size_t n);
+/* "ReSettlered IV - Windows x86_64 - Build: <rt_version> - <build time> UTC", as the launcher and
+ * the game's main menu show it */
+const char *rt_build_line(char separator);
 _Noreturn void fatal(const char *fmt, ...) RT_PRINTF(1, 2);
 void rt_log(const char *fmt, ...) RT_PRINTF(1, 2);
 /* as in ReSettlered II: the game's own debug output (DEBUG) and every native call (TRACE)

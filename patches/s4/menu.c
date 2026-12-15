@@ -163,8 +163,8 @@ MOD_REPLACE(FN_MAIN_MENU)
         return;
     uint32_t eax = EAX, ecx = ECX, edx = EDX, last_ret = cpu.last_ret;
     char s[160];
-    snprintf(s, sizeof s, "%s - %s", rt_build_line(),
-             RD(GAME_LANGUAGE) == 1 ? "f\xfc" "r Die Siedler IV Gold" : "for The Settlers IV Gold Edition");
+    /* German dates as the launcher writes them, ISO for the other languages */
+    snprintf(s, sizeof s, "%s", rt_build_line(RD(GAME_LANGUAGE) == 1 ? '.' : 0));
     gui(IMP_GUI_SET_TEXT, line_id, guest_text(&line_text, sizeof s, s));
     place_patches(to_set + RD(to_set + SET_OFFSETS));
     EAX = eax;

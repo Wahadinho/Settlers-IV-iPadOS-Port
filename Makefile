@@ -205,7 +205,8 @@ GEN_OBJS := $(GEN_SRCS:$(GEN)/%.c=$(BUILD)/gen/%.o)
 GEN_STAMP := $(GEN)/.stamp
 
 # The git revision, shown by the launcher and written into gen/source.txt;
-# "+" marks changes not committed. version.h changes only with the text.
+# "+" marks changes not committed. version.h also holds the time of the
+# build, so it changes with every build; only version.c includes it.
 REV := $(shell git rev-parse --short HEAD 2>/dev/null)
 REV := $(if $(REV),$(REV)$(if $(shell git status --porcelain --untracked-files=no 2>/dev/null),+),dev)
 REV_TIME := $(or $(shell git log -1 --format=%ct 2>/dev/null),0)
@@ -213,6 +214,7 @@ REV_TIME := $(or $(shell git log -1 --format=%ct 2>/dev/null),0)
 # revision alone. rt_revision stays the bare one: the update check compares it.
 TAG := $(if $(findstring +,$(REV)),,$(shell git describe --tags --exact-match --match 'v[0-9]*' HEAD 2>/dev/null))
 SHOWN := $(if $(TAG),$(TAG) ($(REV)),$(REV))
+BUILD_TIME := $(shell date +%s)
 VERSION_H := $(BUILD)/version.h
 
 .PHONY: all recomp run clean clean-gen tcc objects shaders dist test FORCE
@@ -224,7 +226,7 @@ FORCE:
 
 $(VERSION_H): FORCE
 	@mkdir -p $(dir $@)
-	@printf '#define S4R_REVISION "%s"\n#define S4R_SHOWN "%s"\n#define S4R_REVISION_TIME %sLL\n' '$(REV)' '$(SHOWN)' '$(REV_TIME)' > $@.tmp
+	@printf '#define S4R_REVISION "%s"\n#define S4R_SHOWN "%s"\n#define S4R_REVISION_TIME %sLL\n#define S4R_BUILD_TIME %sLL\n' '$(REV)' '$(SHOWN)' '$(REV_TIME)' '$(BUILD_TIME)' > $@.tmp
 	@cmp -s $@.tmp $@ && rm $@.tmp || mv $@.tmp $@
 
 $(BUILD)/rt/runtime/version.o: $(VERSION_H)

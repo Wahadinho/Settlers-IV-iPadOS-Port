@@ -78,7 +78,7 @@ wooden bars.
 
 | Page | What it holds |
 |---|---|
-| Main | the game's main menu: Play, Settings, Patches, Tools, Other projects, GitHub (the project's page), and Quit where the game has Exit; the line with system, revision (in a release the version, with the revision in brackets) and edition where the game writes its copyright |
+| Main | the game's main menu: Play, Settings, Patches, Tools, Other projects, GitHub (the project's page), and Quit where the game has Exit; the line with system, version (in a release the version with the revision in brackets) and the build's date and time in UTC where the game writes its copyright |
 | Settings | language, game language, drawing (graphics card or software), log level (normal, detailed `-v`, everything `-v -v`), show frame rate, VSync, interface size (`ui_scale`, [graphics.md](graphics.md#the-interface-size)), [Discord status](../PRIVACY.md#discord), update channel |
 | Patches | the patches of `runtime/patchlist.h` in ink on the game's parchment, as many as the sheet holds |
 | Tools | another game folder, unpacking a GOG installer, translating again, opening the saved games, the data folder and the log, checking for updates; on Android the data folder and changing it ([android.md](android.md#data-folder)) in place of the three folders to open |

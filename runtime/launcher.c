@@ -237,16 +237,7 @@ static int update_channel(void)
 
 static void build_date(long long minutes, char *out, size_t n)
 {
-    SDL_DateTime d;
-    if (!SDL_TimeToDateTime((SDL_Time)minutes * 60 * SDL_NS_PER_SECOND, &d, true)) {
-        snprintf(out, n, "?");
-        return;
-    }
-    char sep = language->date_separator;
-    if (sep)
-        snprintf(out, n, "%02d%c%02d%c%04d %02d:%02d", d.day, sep, d.month, sep, d.year, d.hour, d.minute);
-    else
-        snprintf(out, n, "%04d-%02d-%02d %02d:%02d", d.year, d.month, d.day, d.hour, d.minute);
+    rt_date_text(minutes * 60, language->date_separator, false, out, n);
 }
 
 /* A build older than the one that ran last (an update channel switched back, an older
@@ -1520,9 +1511,7 @@ static void page_main_game(bool *quit)
         sy += ui_paragraph_height(FONT_BODY, 168, status) + 8;
     update_offer(548, sy, 168, 135 + 35 * 9 - 5, true);
     /* where and as the game writes its copyright line */
-    char v[256];
-    snprintf(v, sizeof v, "%s - %s", rt_build_line(), tr(T_SUBTITLE));
-    ui_text(FONT_TINY, 176, 584, UI_GAME_YELLOW, v);
+    ui_text(FONT_TINY, 176, 584, UI_GAME_YELLOW, rt_build_line(language->date_separator));
 }
 
 static void page_main(bool *quit)
