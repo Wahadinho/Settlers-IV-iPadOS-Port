@@ -4,6 +4,21 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.2.1 (2026-12-15)
+
+- The mouse wheel zooms as in the original game again: five of the game's
+  own small steps a notch, around its own zoom point. The six fixed zoom
+  levels are gone.
+- On Android a pinch zooms without steps, following your fingers.
+  **Fine wheel zoom** on the Patches page takes the place of **Zoom in
+  steps**; switched off, a pinch zooms a notch at a time.
+- The line at the bottom of the game's main menu and the launcher shows
+  the version and the date and time it was built, in UTC.
+- `resettlered4.log` names your system, the game folder, every patch with
+  its state, the graphics card, the sound device and the screen, and
+  every line says how many seconds after the start it was written.
+  Started from a terminal, the launcher also shows the game's lines.
+
 ## v1.2.0 (2026-12-15)
 
 - **Android** (experimental), from Android 10 on: an APK for 64-bit ARM
