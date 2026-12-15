@@ -868,7 +868,7 @@ static void start_game(void)
         show_error(text, SDL_GetError());
         return;
     }
-    rt_log("launcher: handing over to the game process %lld; its lines count from its own start",
+    rt_log("launcher: handing over to the game process %lld",
            (long long)SDL_GetNumberProperty(SDL_GetProcessProperties(child.proc), SDL_PROP_PROCESS_PID_NUMBER, 0));
     child.out = SDL_GetProcessOutput(child.proc);
     child.len = 0;
