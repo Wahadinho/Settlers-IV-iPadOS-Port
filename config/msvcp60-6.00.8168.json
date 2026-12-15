@@ -4,5 +4,6 @@
     "module": "MSVCP60.DLL 6.00.8168.0 as shipped in the game's Exe folder"
   },
   "extra_entries": [],
-  "noreturn": []
+  "noreturn": [],
+  "hot": ["0x780c1a60", "0x780c1a9e", "0x780c1ad3", "0x780c7714", "0x780c8593", "0x780dd255"]
 }

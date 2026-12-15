@@ -159,7 +159,8 @@ through `--click`, `--drag` and `--wheel`, never SendInput.
 - `--fps` prints frame rates; `--profile MS:FILE` lists every function
   with its sample count.
 - The hot list: profile the TinyCC build without the module (rename
-  `gen/hot/hot.dll`), then `python tools/hotlist.py 0.99 REPORTS...`. The
+  `gen/hot/hot.dll`), then `python tools/hotlist.py 0.99 REPORTS...`, or
+  `--add 0.99 REPORTS...` to add to the lists instead of replacing them. The
   profiler counts a function reached by a jump for the function that
   jumped; the recompiler takes such targets in.
 - Results go into [tests/performance.md](tests/performance.md).

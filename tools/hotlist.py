@@ -2,26 +2,36 @@
 module, the functions that make up SHARE of the game code's samples in any report.
 
     python tools/hotlist.py 0.99 videos.txt game.txt software.txt
+    python tools/hotlist.py --add 0.99 load.txt
 
-Run it from the checkout; it replaces the lists (docs/tests/performance.md, The hot list)."""
+Run it from the checkout; it replaces the lists, or with --add adds to them
+(docs/tests/performance.md, The hot list)."""
 import glob
 import json
 import re
 import sys
 
-share = float(sys.argv[1])
-reports = sys.argv[2:]
-if not reports:
+args = sys.argv[1:]
+add = bool(args) and args[0] == '--add'
+args = args[1:] if add else args
+if len(args) < 2:
     sys.exit(__doc__)
+share = float(args[0])
+reports = args[1:]
 
 config_of = {}
 for path in glob.glob('config/*.json'):
     if path.endswith('modules.json'):
         continue
     note = json.load(open(path, encoding='utf-8')).get('notes', {}).get('module', '')
-    config_of[note.split()[0].lower()] = path
+    config_of[note.split()[0].rstrip(',').lower()] = path
 
 hot = {}
+if add:
+    for module, path in config_of.items():
+        old = json.load(open(path, encoding='utf-8')).get('hot', [])
+        if old:
+            hot[module] = set(int(a, 16) for a in old)
 for report in reports:
     rows = []
     for line in open(report, encoding='utf-8'):

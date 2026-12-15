@@ -70,9 +70,11 @@ TinyCC.
 - [X] The laptop again with the current build (Intel, Linux)
 - [ ] Software renderer: the mix stays about 15 % behind gcc; cause open
       (a guess: the module reaches `cpu` through a register)
-- [ ] The hot list from more situations: a long game, campaigns, many
-      settlers, fights, the other menus (`--profile` on the TinyCC build
-      without the module, then `tools/hotlist.py 0.99 REPORTS...`)
+- [x] The hot list from more situations: loading a map, high resolution
+      with wheel zoom, software, four minutes of play, the side panel
+- [ ] The hot list from campaigns, many settlers, fights and late games
+      (`--profile` on the TinyCC build without the module, then
+      `tools/hotlist.py --add 0.99 REPORTS...`)
 - [ ] Cache TinyCC's compile of the rest (about 5 s at every start)
 - [X] Linux with a real graphics driver: package, launcher, `hot.so`.
       WSL's software Vulkan (lavapipe) crashes at about 55 fps on the GPU

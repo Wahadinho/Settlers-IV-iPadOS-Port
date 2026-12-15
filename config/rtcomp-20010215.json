@@ -4,5 +4,6 @@
     "module": "RTComp.dll, which S4_Main loads with LoadLibraryA"
   },
   "extra_entries": [],
-  "noreturn": []
+  "noreturn": [],
+  "hot": ["0x100013a0", "0x10001720", "0x10001830", "0x10001890", "0x10001a00", "0x10001b00", "0x10001bd0", "0x10017bdc"]
 }

@@ -4,5 +4,6 @@
     "module": "GuiEngine2.dll 20011120 as shipped in the game's Exe folder"
   },
   "extra_entries": [],
-  "noreturn": []
+  "noreturn": [],
+  "hot": ["0x18801670", "0x18802150", "0x18803c70"]
 }

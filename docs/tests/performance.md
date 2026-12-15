@@ -211,9 +211,10 @@ function.
 | A free game with five scrolls, 90 to 150 s | GPU path | 30 / 53 / 126 |
 
 The software renderer (`--set software_render=1`) adds its own. The
-configs list the functions for 99 % of each of the three runs, 175 in
-nine modules (`"hot"` in `config/*.json`); the recompiler adds the 64
-functions they jump into, 239 in all, in 35 files of 3.8 MB C.
+lists of that day held the functions for 99 % of each of the three runs,
+175 in nine modules (`"hot"` in `config/*.json`); the recompiler added the
+64 functions they jump into, 239 in all, in 35 files of 3.8 MB C. The
+section below adds to them.
 
 ### Results
 
@@ -251,3 +252,30 @@ before.
 - A long game, campaigns, many settlers: the lists cover the start of
   one map.
 - Linux with a real graphics driver; the laptop.
+
+
+## More hot functions (2026-12-15)
+
+Five headless profiles of the TinyCC build without the module on the
+laptop, gcc build otherwise as of this date:
+
+| Profile | Settings | Game code already in the hot list |
+|---|---|---|
+| Menus and loading a free game, 1 to 46 s | 1920x1080 | 85.7 % |
+| Scrolling and wheel zoom, 50 to 100 s | 2560x1440, interface 125 %, map under the panel | 98.7 % |
+| The same in software | 1920x1080, `software_render=1` | 99.0 % |
+| Four minutes of play without input, 60 to 300 s | 1920x1080 | 98.6 % |
+| Clicking through the side panel's tabs | 1920x1080 | 98.6 % (GuiEngine2 0.1 %) |
+
+`tools/hotlist.py --add` took 99 % of the loading profile and 99.5 % of
+the other four: 374 functions in 14 modules, 439 with the jump targets,
+in 62 files of 6.9 MB C. The hot module builds in 8 s on 10 threads
+(5 s before).
+
+| Hot list | Map shown after the start click | fps in the game, 1920x1080, GPU |
+|---|---|---|
+| 175 functions | 7.8 s, 6.9 s | 155 to 166 |
+| 374 functions | 6.1 s, 5.5 s, 5.7 s | 158 to 167 (one run 142 to 156) |
+
+Loading a map is about 1.5 s faster; the frame rate in the game stays
+the same, since the old list already held almost all of it.
