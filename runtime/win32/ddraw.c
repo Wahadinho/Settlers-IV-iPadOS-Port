@@ -1278,6 +1278,62 @@ static void own_on_cpu(Surface *s)
     TRACE("surface %d back from the graphics card", (int)(s - surfaces));
 }
 
+/* the rectangle ddraw_keep_rect set aside: on the card or in host memory, as the surface was */
+static struct {
+    Surface *s;
+    int x, y, w, h;
+    bool on_gpu;
+    GpuTex *tex;
+    int tex_w, tex_h;
+    uint16_t *px;
+    size_t px_cap;
+} kept;
+
+void ddraw_keep_rect(uint32_t obj, int x, int y, int w, int h)
+{
+    Surface *s = surface_of(obj, "ddraw_keep_rect");
+    int x1 = x + w > s->w ? s->w : x + w, y1 = y + h > s->h ? s->h : y + h;
+    x = x < 0 ? 0 : x, y = y < 0 ? 0 : y;
+    kept.s = NULL;
+    if (x >= x1 || y >= y1)
+        return;
+    w = x1 - x, h = y1 - y;
+    kept.x = x, kept.y = y, kept.w = w, kept.h = h, kept.on_gpu = s->gpu_owned;
+    if (s->gpu_owned) {
+        if (!kept.tex || kept.tex_w < w || kept.tex_h < h) {
+            gpu_tex_free(kept.tex);
+            kept.tex = gpu_tex_new(w, h);
+            kept.tex_w = w, kept.tex_h = h;
+        }
+        gpu_blit(kept.tex, 0, 0, w, h, s->gpu, x, y, x1, y1, false);
+    } else {
+        if ((size_t)w * h > kept.px_cap) {
+            free(kept.px);
+            if (!(kept.px = malloc((size_t)w * h * 2)))
+                fatal("out of memory for a kept rectangle");
+            kept.px_cap = (size_t)w * h;
+        }
+        for (int r = 0; r < h; r++)
+            memcpy(kept.px + (size_t)r * w, pix(s, x, y + r), (size_t)w * 2);
+    }
+    kept.s = s;
+}
+
+void ddraw_put_back_rect(void)
+{
+    Surface *s = kept.s;
+    kept.s = NULL;
+    if (!s || !s->used || s->gpu_owned != kept.on_gpu)
+        return;
+    if (s->gpu_owned) {
+        gpu_blit(s->gpu, kept.x, kept.y, kept.x + kept.w, kept.y + kept.h, kept.tex, 0, 0, kept.w, kept.h, false);
+        return;
+    }
+    for (int r = 0; r < kept.h; r++)
+        memcpy(pix(s, kept.x, kept.y + r), kept.px + (size_t)r * kept.w, (size_t)kept.w * 2);
+    touch_rect(s, kept.x, kept.y, kept.x + kept.w, kept.y + kept.h);
+}
+
 /* d3d.c: a texture as the card has to see it */
 GpuTex *ddraw_gpu_texture(uint32_t obj)
 {

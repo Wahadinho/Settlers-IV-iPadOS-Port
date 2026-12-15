@@ -30,9 +30,8 @@ without them the game breaks on a modern screen.
 - The side panel opens only the boxes that fit whole, at any height and
   interface size, as the original does at 800x600 and 1024x768
   (`whole_panel`). The rest of the GUI keeps the chosen size.
-- The map can go on under the side panel and below its last box, as in
-  the History Edition (`map_under_panel`, off by default until scrolling
-  no longer smears below the panel). Off, the strip below line 1024
+- The map goes on under the side panel and below its last box, as in the
+  History Edition (`map_under_panel`). Off, the strip below line 1024
   stays black as in the original.
 - The in-game GUI can be drawn larger, 100 to 200 %, while the map stays
   at the screen's size. One scale for panel, windows and text, set in
@@ -221,6 +220,18 @@ lines (`f_00561430`, `docs/game-notes.md`), so any height between 600,
   at the same place either way, and a click picks the same point. The
   panel's surfaces are blitted over the map as before, and below the
   column the map shows.
+- GfxEngine keeps the landscape between frames in its scene surface and,
+  while the map scrolls, moves it and draws only the strips that came
+  free (`f_18c230f0`). The small view is drawn into that same surface,
+  at its place under the last box, after the main view went to the back
+  buffer. With the border at 0 that rectangle is part of the map, so the
+  next scroll dragged the small view into it, where nothing drew over
+  it again (with the border at 212 the strip from 212 on always did).
+  The patch keeps the rectangle aside when GfxEngine sets the small
+  view's viewport (`f_18c0e910`, replaced) and puts it back after the
+  frame (`ddraw_keep_rect`, `ddraw_put_back_rect` in
+  `runtime/win32/ddraw.c`). Redrawing the whole landscape every frame
+  instead would cost about 40 % of the frame rate.
 
 | Height the GUI sees | Boxes open | Examples |
 |---|---|---|
@@ -237,7 +248,7 @@ lines (`f_00561430`, `docs/game-notes.md`), so any height between 600,
 | `settings.ini` | `ui_scale` | the in-game GUI in percent; unset, 100 |
 | `settings.ini` | `sharp_scaling` | 1 (unset): enlarged GUI as sharp bilinear; 0: nearest |
 | `settings.ini` | `whole_panel` | 1 (unset): only whole boxes; 0: as in the original |
-| `settings.ini` | `map_under_panel` | 1: the map under the panel; 0 (unset): as in the original |
+| `settings.ini` | `map_under_panel` | 1 (unset): the map under the panel; 0: as in the original |
 | `Config/GameSettings.cfg` | `Screenmode` | 3 in a new folder and after Apply |
 
 ## Testing

@@ -1181,12 +1181,21 @@ off, by logging every Direct3D call while drawing nothing:
   `ADDRESS` wrap, `MAGFILTER` and `MINFILTER` linear (set every frame);
   colour and alpha operations stay at Direct3D's defaults (texture times
   diffuse, texture alpha).
-- Viewports: the whole screen and the minimap (16,818, 174x190).
-- One frame: a `Blt` to the back buffer (0x18c04632), a scene of about
-  245 draws (landscape), a scene of about 188 (objects), a `Blt`, a scene
-  of about 14 (minimap), eight `Blt`s of the panel surfaces to the back
-  buffer, `Flip` (0x18c045fd). The back buffer is never locked, so it can
-  live on the graphics card.
+- Viewports: the whole screen and the small view (16,818, 174x190), both
+  set by `f_18c0e910` (thiscall: x, y, width, height; the small view's
+  from 0x18c058ce).
+- One frame, measured at 2560x1440 while scrolling: the scene surface
+  moved onto itself by the scroll (`Blt` 0x18c04632), the landscape into
+  the scene surface (about 200 draws), the scene surface to the back
+  buffer, the objects into the back buffer (about 500 draws), the small
+  view's landscape into the scene surface through its viewport, that
+  rectangle to the back buffer, the panel surfaces to the back buffer,
+  `Flip` (0x18c045fd). The back buffer is never locked, so it can live
+  on the graphics card. The scene surface keeps the landscape between
+  frames; the small view leaves its picture in it.
+- The engine object is at `[0x18c664f4]`; its +0x38 wraps the scene
+  surface and +0x3c the back buffer. A wrapper's +4 is the DirectDraw
+  surface, and its method +0x14 (0x18c04600) is the `Blt` wrapper.
 - The device does not draw into the back buffer itself: GfxEngine
   renders into a 3D surface of its own and copies that to the back
   buffer with the `Blt` at 0x18c04632. While the map scrolls, the same

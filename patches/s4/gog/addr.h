@@ -202,6 +202,13 @@
 #define MINIMAP_W 240
 #define MINIMAP_H 160
 #define FN_GFX_LEFT_BORDER 18c06db0
+/* the renderer's viewport, thiscall (x, y, width, height), for the main view and the small one
+ * (0x18c058ce); the engine object, whose +0x38 wraps the surface the landscape is kept and the
+ * small view drawn in (the wrapper's +4, as its Blt 0x18c04600 uses it) */
+#define FN_GFX_SET_VIEWPORT 18c0e910
+#define GFX_ENGINE 0x18c664f4u
+#define GFX_ENGINE_SCENE 0x38u
+#define GFX_WRAPPED_SURFACE 4u
 /* IGfxEngine::GetOutputWidth and GetOutputHeight (stdcall this); GuiEngine2.dll's own calls
  * keep its tooltips on the screen */
 #define FN_GFX_OUTPUT_WIDTH 18c05e10

@@ -76,6 +76,18 @@ static uint32_t map_left(int border)
     return patch_on(P_MAP_UNDER_PANEL) ? 0 : (uint32_t)ui_scaled(border);
 }
 
+/* The small view is drawn into the surface that keeps the landscape between frames, at its place
+ * under the panel's last box, and scrolling moves that surface: with the map under the panel the
+ * view would be dragged into the map. Its rectangle is set aside first and put back after the
+ * frame. */
+MOD_REPLACE(FN_GFX_SET_VIEWPORT)
+{
+    int w = (int)ARG(2), h = (int)ARG(3);
+    if (patch_on(P_MAP_UNDER_PANEL) && (w < (int)RD(GFX_SCREEN_W) || h < (int)RD(GFX_SCREEN_H)))
+        ddraw_keep_rect(RD(RD(RD(GFX_ENGINE) + GFX_ENGINE_SCENE) + GFX_WRAPPED_SURFACE), (int)ARG(0), (int)ARG(1), w, h);
+    MOD_ORIGINAL(FN_GFX_SET_VIEWPORT);
+}
+
 /* the minimap's picture is a blit of its own, its rectangle set once at the program's start */
 MOD_REPLACE(FN_GFX_RENDER_FRAME)
 {
@@ -89,6 +101,7 @@ MOD_REPLACE(FN_GFX_RENDER_FRAME)
     if (left_border >= 0)
         WD(GFX_LEFT_BORDER, map_left(left_border));
     MOD_ORIGINAL(FN_GFX_RENDER_FRAME);
+    ddraw_put_back_rect();
 }
 
 MOD_REPLACE(FN_GFX_LEFT_BORDER)
