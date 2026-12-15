@@ -124,9 +124,14 @@ static const char *const texts[T_COUNT] = {
         "Schritten des Spiels, so zoomt Pinch auf Android stufenlos. Eine ganze Raste zoomt fünf "
         "Schritte wie im Original, das die Teile übergeht.",
     [T_PATCH_WHOLE_PANEL] = "Ganze Seitenleiste",
-    [T_PATCH_WHOLE_PANEL_HINT] = "Die Seitenleiste zeigt nur die Kästen, die ganz auf den "
-        "Bildschirm passen, bei jeder Auflösung und Größe der Oberfläche. Das Original "
-        "schneidet zwischen 600, 768 und 1024 Zeilen den untersten Kasten ab.",
+    [T_PATCH_WHOLE_PANEL_HINT] = "Ist die scrollbare Seitenleiste aus, zeigt die Seitenleiste "
+        "nur die Kästen, die ganz auf den Bildschirm passen, bei jeder Auflösung und Größe der "
+        "Oberfläche. Das Original schneidet zwischen 600, 768 und 1024 Zeilen den untersten "
+        "Kasten ab.",
+    [T_PATCH_PANEL_SCROLL] = "Scrollbare Seitenleiste",
+    [T_PATCH_PANEL_SCROLL_HINT] = "Ist die Seitenleiste höher als der Bildschirm, bleiben alle "
+        "Kästen offen und alles unter der Minimap scrollt, mit der Leiste daneben oder dem "
+        "Mausrad darüber.",
     [T_PATCH_MAP_UNDER_PANEL] = "Karte unter der Seitenleiste",
     [T_PATCH_MAP_UNDER_PANEL_HINT] = "Die Karte geht unter der Seitenleiste und unter "
         "ihrem letzten Kasten weiter. Im Original bleibt der Streifen unter der Leiste "

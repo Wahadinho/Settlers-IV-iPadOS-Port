@@ -5,6 +5,7 @@
 
 /* the GUI set's format (docs/game-notes.md, GUI sets, dialogs and GUI surfaces) */
 #define SET_OFFSETS 16u
+#define DIALOG_TYPE 0u
 #define DIALOG_X 2u
 #define DIALOG_Y 4u
 
@@ -18,7 +19,7 @@ MOD_REPLACE(FN_GUI_RENDER)
     }
     uint32_t dialog = set + RD(set + SET_OFFSETS + 4 * RB(field + GUI_FIELD_DIALOG));
     int x = (int16_t)RW(dialog + DIALOG_X) + (int16_t)RW(field);
-    int y = (int16_t)RW(dialog + DIALOG_Y) + (int16_t)RW(field + 2);
+    int y = panel_shown_y(RW(dialog + DIALOG_TYPE), (int16_t)RW(dialog + DIALOG_Y) + (int16_t)RW(field + 2));
     /* GuiEngine lays out the GUI smaller by the interface size (uiscale.c) */
     video_text_field(ui_scaled(x), ui_scaled(y), ui_scaled(RW(field + 4)), ui_scaled(RW(field + 6)));
 }

@@ -117,7 +117,7 @@
 #define PANEL_SEND_MODE 0x5655b8u
 #define PANEL_BUSY 0xa30ca0u             /* byte: the refresh is selecting, clicks wait */
 #define GUI_OBJECT 0xa32a0cu             /* the in-game IGuiEngine */
-#define PANEL_OPTIONS 0xa32a04u          /* the map handler's object with the options */
+#define MAP_HANDLER 0xa32a04u            /* the map handler while a map runs, 0 in the menus; its options: */
 #define OPT_MODE 0xe8u
 #define OPT_LANDSCAPE 0xf8u
 #define GAME_LANGUAGE 0x7b8d48u          /* 1 German */
@@ -237,7 +237,52 @@
 #define PANEL_FIRST_BOX_END 768
 #define PANEL_LAST_BOX_END 1024
 #define PANEL_SHORT_HEIGHT 600
-/* the small view's width; RenderFrame draws the view while it is above 0 (0x18c05889) */
+/* the small view in screen pixels (y with the window's origin), as EnableCameraWindow keeps it;
+ * RenderFrame draws the view while the width is above 0 (0x18c05889) */
+#define CAMERA_Y 0x18c39044u
 #define CAMERA_W 0x18c39048u
+#define CAMERA_H 0x18c3904cu
+
+/* panel_scroll (panel.c). The column's dialogs by type, which is also their GUI surface's
+ * number: 2 the menu boxes (some 399 wide), 3 the boxes beside them, 4 the statistics, 5 the
+ * small view's box, 6 the tab rows, 8 a button at its edge. Below the minimap's dialog they
+ * scroll. GuiEngine keeps its open dialog per type (0 none, else the dialog's index + 1). */
+#define PANEL_TYPES 0x17cu
+#define PANEL_W 210
+#define PANEL_TOP 210
+#define GUI_OPEN_DIALOGS 0x18811ac4u
+#define GUI_DIALOG_TYPES 17u
+/* GfxEngine's GUI surfaces, per number: the rectangle in GUI lines (left, top, right, bottom,
+ * then a dword), the source rectangle and a byte "shown"; f_18c08560 blits each shown one whose
+ * left and top lie on the screen. The engine's +0x3c wraps the back buffer they go to. */
+#define GFX_GUI_RECT 0x18c40a68u
+#define GFX_GUI_RECT_SIZE 20u
+#define GFX_GUI_SRC 0x18c40d60u
+#define GFX_GUI_SHOWN 0x18c40d50u
+#define GFX_ENGINE_BACK 0x3cu
+#define GUI_TOOLTIP_SURFACE 10u         /* GuiEngine's tooltip, put by the pointer */
+/* f_18c08a40 makes the GUI surfaces for a game from the table at 0x18c33470, 0x1c bytes each: width
+ * and height for the classes up to 800x600, up to 1024x768 and larger, then the lowest class that
+ * gets one; the class by width or height (0x18c08b17) */
+#define FN_GFX_MAKE_GUI_SURFACES 18c08a40
+#define GFX_GUI_SIZES 0x18c33470u
+#define GFX_GUI_SIZE_ENTRY 0x1cu
+#define GFX_GUI_SIZE_LARGEST 16u
+#define GFX_GUI_NEEDS 0x18u
+/* RenderFrame draws the small view only while the engine has GUI surface 13 (its +0x144,
+ * 0x18c05875), which the table makes 210x256 for the largest class and 2x2 for none before;
+ * no dialog of the set shows it */
+#define GFX_VIEW_SURFACE 13u
+/* GuiEngine's events: code, wParam, lParam. The pointer's codes have it in lParam (x in the low
+ * word), the wheel's its delta in wParam's high word, a move MK_LBUTTON in wParam. */
+#define GUI_EV_WPARAM 4u
+#define GUI_EV_POINTER 8u
+#define GUI_EV_MOVE 5u
+#define GUI_EV_LEFT_DOWN 7u
+#define GUI_EV_LEFT_UP 8u
+#define GUI_EV_RIGHT_UP 10u
+#define GUI_EV_WHEEL 14u
+#define GUI_EV_TICK 21u                 /* every 100 ms (f_004eab90) */
+#define MK_LBUTTON 1u
 
 #endif

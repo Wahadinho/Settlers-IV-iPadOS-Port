@@ -121,9 +121,13 @@ static const char *const texts[T_COUNT] = {
         "game's own steps, so pinching on Android zooms without steps. A whole notch zooms five "
         "steps, as in the original, which ignores the parts.",
     [T_PATCH_WHOLE_PANEL] = "Whole side panel",
-    [T_PATCH_WHOLE_PANEL_HINT] = "The side panel shows only the boxes that fit on the "
-        "screen whole, at any resolution and interface size. The original cuts the "
-        "lowest box off between 600, 768 and 1024 lines.",
+    [T_PATCH_WHOLE_PANEL_HINT] = "With the scrolling side panel off, the side panel shows "
+        "only the boxes that fit on the screen whole, at any resolution and interface size. "
+        "The original cuts the lowest box off between 600, 768 and 1024 lines.",
+    [T_PATCH_PANEL_SCROLL] = "Scrolling side panel",
+    [T_PATCH_PANEL_SCROLL_HINT] = "When the side panel is taller than the screen, all its "
+        "boxes stay open and everything below the minimap scrolls, by the bar beside the "
+        "panel or the mouse wheel over it.",
     [T_PATCH_MAP_UNDER_PANEL] = "Map below the side panel",
     [T_PATCH_MAP_UNDER_PANEL_HINT] = "The map goes on under the side panel and below "
         "its last box. The original leaves the strip below the panel black.",

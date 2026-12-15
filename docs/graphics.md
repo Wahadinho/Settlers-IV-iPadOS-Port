@@ -30,6 +30,9 @@ without them the game breaks on a modern screen.
 - The side panel opens only the boxes that fit whole, at any height and
   interface size, as the original does at 800x600 and 1024x768
   (`whole_panel`). The rest of the GUI keeps the chosen size.
+- With `panel_scroll` (off by default) it opens all boxes instead and
+  everything below the minimap scrolls, by a bar beside the column and
+  the wheel over it. Off, the game behaves exactly as without it.
 - The map goes on under the side panel and below its last box, as in the
   History Edition (`map_under_panel`). Off, the strip below line 1024
   stays black as in the original.
@@ -239,6 +242,28 @@ lines (`f_00561430`, `docs/game-notes.md`), so any height between 600,
 | 768 to 1023 | down to the statistics, the column ends at 768 | 1600x900, 1920x1080 at 125 % |
 | 600 to 767 | down to the menu box, the column ends at 600 | 1280x720, 1920x1080 at 150 to 180 % |
 
+### The scrolling side panel
+
+`panel_scroll` (`patches/s4/panel.c`, called from `uiscale.c`) opens all
+boxes below 1024 lines and moves everything under the minimap's dialog
+(line 210) up by an offset of 0 to 1024 minus the height. GuiEngine
+keeps its layout; only GfxEngine's blits and the pointer change. Whether
+the panel scrolls is taken where the boxes open, so switching it in a
+game waits for the next map or size.
+
+| What | How |
+|---|---|
+| Boxes | the hook at 0x561570 gives both tests 1024 lines |
+| GUI surfaces | `f_18c08a40` makes the column's surfaces and surface 13 in every class at the largest one's size: below 1024x768 the statistics and the small view's box had none, and without 13 GfxEngine does not draw the small view |
+| Drawing | around `f_18c08560` the column's surfaces (types 2 to 6 and 8) get their top, destination and source rectangles moved up and cut to lines 210 to the screen's end, put back after the frame |
+| Small view | its rectangle moved up and cut to the screen for each frame; `display.c` no longer cuts it when it is enabled |
+| Pointer | over a column dialog, y plus the offset for GuiEngine; the wheel there scrolls, except over a list or slider; GuiEngine's own move after `OpenDialog` passes as it is |
+| Tooltip | GuiEngine puts surface 10 by the pointer it saw: `GetOutputHeight` gives it the offset more and the tooltip is moved back up |
+| Bar | 20 lines wide beside the column, from line 210 to the screen's end or the message window; arrows scroll 20 lines, a notch 40, the track a page, the thumb drags; held, they repeat on GuiEngine's 100 ms event. Its events reach neither GuiEngine nor the map |
+| Bar's picture | drawn in code into a buffer (stone, gold rim, dark groove, buttons with a gold pyramid, an engraved gold capsule as the thumb), made again only when it changes and blitted before the GUI (`ddraw_overlay`), so dialogs reaching over it stay on top |
+
+With `map_under_panel` off the map starts right of the bar.
+
 ### Settings
 
 | Where | Key | Meaning |
@@ -248,6 +273,7 @@ lines (`f_00561430`, `docs/game-notes.md`), so any height between 600,
 | `settings.ini` | `ui_scale` | the in-game GUI in percent, default 200 on Android and 100 elsewhere |
 | `settings.ini` | `sharp_scaling` | 1 (unset): enlarged GUI as sharp bilinear; 0: nearest |
 | `settings.ini` | `whole_panel` | 1 (unset): only whole boxes; 0: as in the original |
+| `settings.ini` | `panel_scroll` | 0 (unset): `whole_panel` decides; 1: all boxes, scrolling below the minimap |
 | `settings.ini` | `map_under_panel` | 1 (unset): the map under the panel; 0: as in the original |
 | `Config/GameSettings.cfg` | `Screenmode` | 3 in a new folder and after Apply |
 
@@ -293,6 +319,15 @@ lines (`f_00561430`, `docs/game-notes.md`), so any height between 600,
   the game (`--click 48000:22,60 --click 51000:180,228 --click
   54000:55,437`, the statistics' gem `--click 60000:612,548`), then the
   free game chain again from 64000.
+- The scrolling panel: `--set panel_scroll=1` with 800x600, 1024x768,
+  1280x720 and 1920x1080 at 125 to 180 %; `--wheel 42000:150,700:-30`
+  over the column scrolls to its end, where the small view's box shows
+  its own picture (with `--set map_under_panel=0` a box without the view
+  shows the stale frame instead). A click on the bar's lower arrow
+  (`--click 41000:325,1020` at 1920x1080, 150 %) scrolls 20 lines; a
+  building clicked after scrolling gets its frame, and its tooltip sits
+  by the pointer. Off, 800x600 and 1920x1080 at 150 % look as before.
+  The thumb's drag needs the left button, which `--drag` does not send.
 - Texts in another language: `--set game_language=N` (2 French, 3
   Spanish, 5 Polish, 11 Hungarian, 13 Czech), or inside the game in
   ReSettlered IV's Settings (the next start applies it).

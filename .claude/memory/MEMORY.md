@@ -9,6 +9,6 @@
 - [wheel zoom as the game's](decision-wheel-zoom.md): its own steps at once; no own levels, glide or anchor; wheel_zoom only adds parts of a notch for pinch
 - [owner answers issues](feedback-github-issues.md): never comment on GitHub issues or PRs
 - [UI scale](decision-ui-scale.md): whole GUI, one setting in ReSettlered IV's menu
-- [side panel](decision-side-panel.md): only whole boxes, map under and below the panel; the grown small-view box is gone
+- [side panel](decision-side-panel.md): whole_panel by default; panel_scroll (off by default, exactly the original when off) scrolls with a bar in the mockup's style
 - [Android data folder](decision-android-data-folder.md): chosen shared folder written directly with all files access, game/gen private, keep-in-app fallback; mirroring rejected
 - [Android keyboard](decision-android-keyboard.md): opens by itself for the focused game text field, picture moves up above it; no keyboard button

@@ -1045,7 +1045,9 @@ About the side panel and its last box:
   The panels' background pictures did not draw as picture controls.
 - `IGuiEngine::OpenDialog` (0x188039f0, stdcall this, index, callback):
   one open dialog per type, table at 0x18811ac4 (index + 1 per type, 17
-  entries); the type is also the number of its GUI surface. It calls
+  entries, written at 0x18803b85); the type is also the number of its
+  GUI surface. While a map starts the table still holds the menus'
+  indices when 0x18811b08 already points to the in-game set. It calls
   `CreateGuiSurface` with the dialog's rectangle, the callback with
   (0, 0, 0), and draws the dialog whole with `f_18803c70(type)` (cdecl;
   -1 draws only what changed, as `RenderGui` 0x18807850 does every frame).
@@ -1059,8 +1061,15 @@ About the side panel and its last box:
   0x18c33470 (0x1c bytes each: width and height for up to 800x600, up to
   1024x768 and larger, then the lowest resolution class that needs it),
   for example 9 and 13 at 210x256 and 10 at 250x20. The class is picked
-  by width **or** height (0x18c08b17 to 0x18c08b3c). Number 4 (the box at
-  0,600) needs the second class, number 5 (the box at 0,768) the largest.
+  by width **or** height (0x18c08b17 to 0x18c08b3c): above 800x600 the
+  second, above 1024x768 the largest. Number 4 (the box at 0,600, 210x168)
+  needs the second class, number 5 (the box at 0,768, 210x256) the
+  largest, both the same size in every class; 9 and 13 are 2x2 below the
+  largest. Only number 1 changes its size (591, 815, 1071 by 98).
+  The surfaces' wrappers are at the engine's +0x110 + 4 per number.
+  `RenderFrame` draws the small view only while surface 13 exists
+  (`[engine+0x144]` at 0x18c0587b); no dialog of the Romans' set has type
+  9 or 13.
   `CreateGuiSurface` (0x18c080b0) and `DestroyGuiSurface` (0x18c08270)
   make and free surfaces only while 0x18c38fca (GfxEngine's "GUI only
   mode") is set; in a game they move a surface (`SetGuiSurfacePosition`)
@@ -1073,19 +1082,27 @@ About the side panel and its last box:
   locks a GUI surface and gives its pixels and the pitch in bytes;
   `EndWriteToSurface` (0x18c083f0) unlocks it. Each GUI surface's
   rectangle is at 0x18c40a68 + 20 per number (left, top, right, bottom,
-  a dword more); `SetGuiSurfacePosition` (0x18c08470) moves it and keeps
-  its size.
+  then a dword whose low byte makes the blit colour keyed);
+  `SetGuiSurfacePosition` (0x18c08470) moves it and keeps its size.
+  `f_18c08920` (cdecl, number) clips it to the screen into the
+  destination at 0x18c40b88 + 16 per number and the source at
+  0x18c40d60 + 16. `f_18c08560` blits every surface whose byte at
+  0x18c40d50 + number is set and whose left and top lie on the screen to
+  the back buffer, which the engine's +0x3c wraps (1920x1080 at that
+  size, measured).
 - The small view in the side panel's last box (the magnifiers' map) is
   `IGfxEngine::EnableCameraWindow` (0x18c07d10, stdcall this, on, x, y,
   width, height), which the game calls with 16, 818, 174, 190 (0x55f6a7);
   in the Romans' box (0,768 210x256) that is lines 50 to 240, with 16
-  lines of frame below. It keeps x and y plus the window's origin at
+  lines of frame below. It keeps x and y plus the window's origin
+  (`f_18c08be0`, `f_18c08bf0`: 0x18c40c18, 0x18c40c1c) at
   0x18c39040 and 0x18c39044, width and height at 0x18c39048 and
   0x18c3904c (DLL globals, which a new engine keeps), and refuses a width
   of 210 (0x18c333e4) or a height of 256 (0x18c333e8) and more; nothing
   else reads those two limits. `RenderFrame` draws the view through a
-  viewport of that rectangle (`f_18c0e910` at 0x18c058ce), straight into
-  the frame, for as long as the width is above 0, whatever `on` says; a
+  viewport of that rectangle (`f_18c0e910` at 0x18c058ce) into the scene
+  surface (the engine's +0x38) and blits it to the back buffer (+0x3c),
+  for as long as the width is above 0, whatever `on` says; a
   view off the screen fails the frame; `RenderFrame` skips the view at a
   width of 0 or less (0x18c05889). Taller views were drawn correctly on the graphics card and
   in software, up to 2160 lines.
@@ -1104,10 +1121,28 @@ About the side panel and its last box:
   clear the focus unless the field's byte at +0x1b has bit 0x40.
 - `IGuiEngine::RenderGui` (0x18807850, stdcall this) runs every frame
   in the menus and in a game.
-- GuiEngine's event procedure is 0x18804b60 (cdecl, event: code, two
-  parameters). For the codes 5, 7 to 10, 14 and 21 the second parameter
-  is the pointer, x in the low word and y in the high one; 21 is sent
-  every 100 ms by `f_004eab90`.
+- GuiEngine's event procedure is 0x18804b60 (stdcall, ret 4; the event:
+  code, wParam, lParam). For the codes 5, 7 to 10, 14 and 21 lParam is
+  the pointer, x in the low word and y in the high one; 21 is sent every
+  100 ms by `f_004eab90`. EventEngine's window procedure (0x1840100a)
+  makes the codes from messages: `WM_MOUSEMOVE` 5, `WM_LBUTTONDOWN` 7 and
+  up 8, `WM_RBUTTONDOWN` 9 and up 10, `WM_MOUSEWHEEL` 14 (the delta in
+  wParam's high word), `WM_KEYDOWN` 0xb, `WM_KEYUP` 0x14, `WM_CHAR` 0xd.
+  It hands each to GuiEngine first (0x184014a8); the game's handlers get
+  the event only when that returns 0 in AL. GuiEngine returns 1 for the
+  wheel on any of its dialogs, also where nothing scrolls. After
+  drawing a dialog it opened, GuiEngine sends itself a move (0x18803c36)
+  with the last pointer it got (0x18811b00, 0x18811b04). Its tooltip is
+  GUI surface 10, put by the pointer and kept on the screen with
+  `GetOutputHeight`.
+- The in-game set's dialogs by type (the Romans'): 0 the minimap and
+  icons (0,0 281x210), 1 the message windows (at 206 or 209, 33 to 1071
+  wide), 2 the menu boxes (0,250 210x350, 0,210 210x390, and some
+  0,249 399x351), 3 boxes beside them (198,250, 88 to 160 by 345), 4 the
+  statistics, 5 the small view's box, 6 the tab rows (0,210 210x40), 7
+  the description box (296x98), 8 a 30x30 button at 210,763, 11 and 12
+  at the top (256,20 256x50, 696,20 70x20). Controls of type 0x07 and
+  0x10 are slider parts, 0x13 list rows.
 - The in-game GUI's handler `f_0055f860` (object, event) takes the screen
   from event 0x272, a rectangle at the event's +8 (senders
   `f_004c6f10`, `f_004ecc90`, `f_004e9f30`). It opens the side panel's

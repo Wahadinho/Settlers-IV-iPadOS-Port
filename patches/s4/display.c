@@ -305,7 +305,7 @@ static void read_choice(void)
     if (w <= 0 || h <= 0) {
         /* no size chosen: the monitor's own mode, as a game runs (runtime/video.c) */
         if (!video_desktop_size(&w, &h)) {
-            uint32_t m = RD(RD(PANEL_OPTIONS) + OPT_MODE);
+            uint32_t m = RD(RD(MAP_HANDLER) + OPT_MODE);
             m = m >= 1 && m <= 3 ? m : 1;
             w = game_sizes[m][0];
             h = game_sizes[m][1];
@@ -355,7 +355,7 @@ static void show_choice(void)
                                                         : new_first + NEW_RADIO_WINDOW;
     gui(IMP_GUI_SELECT, mode, true, 1);
     gui(IMP_GUI_RESET_RADIOS, GFX_RADIO_OBJ_SW, false, 0);
-    bool card = RD(RD(PANEL_OPTIONS) + OPT_LANDSCAPE) != 0;
+    bool card = RD(RD(MAP_HANDLER) + OPT_LANDSCAPE) != 0;
     gui(IMP_GUI_SELECT, card ? GFX_RADIO_OBJ_HW : GFX_RADIO_OBJ_SW, true, 1);
     WB(PANEL_BUSY, 0);
 }
@@ -409,12 +409,13 @@ MOD_REPLACE(FN_GUI_OPEN_DIALOG)
 
 /* GfxEngine takes views below 210x256 only: cuts the view in the arguments to the screen (a
  * blit off it makes GfxEngine start again every frame), enlarges it with the GUI and raises
- * those limits until unlimit_view() */
+ * those limits until unlimit_view(). The scrolling side panel cuts it every frame (panel.c). */
 static uint32_t view_max_w, view_max_h;
 
 static void fit_view(void)
 {
-    uint32_t h = on_screen(ARG(3), ARG(5)), w = h ? ARG(4) : 0;    /* GfxEngine draws while it has a width */
+    uint32_t h = panel_scrolling() ? ARG(5) : on_screen(ARG(3), ARG(5));
+    uint32_t w = h ? ARG(4) : 0;    /* GfxEngine draws while it has a width */
     WD(ESP + 4 + 2 * 4, (uint32_t)ui_scaled((int)ARG(2)));
     WD(ESP + 4 + 3 * 4, (uint32_t)ui_scaled((int)ARG(3)));
     WD(ESP + 4 + 4 * 4, (uint32_t)ui_scaled((int)w));
@@ -497,7 +498,7 @@ MOD_HOOK(HOOK_PANEL_CLICK)
         settings_set(SET_DISPLAY_MODE, chosen_mode);
         video_show_as_chosen();
         WD(SCREENMODE, MODE_FOR_CHOSEN_SIZE);
-        WD(RD(PANEL_OPTIONS) + OPT_MODE, MODE_FOR_CHOSEN_SIZE);
+        WD(RD(MAP_HANDLER) + OPT_MODE, MODE_FOR_CHOSEN_SIZE);
         guest_call(FN_SAVE_SETTINGS);
         /* every size is mode 3, so the game's own mode click would see nothing new */
         if (w != sizes[chosen][0] || h != sizes[chosen][1]) {

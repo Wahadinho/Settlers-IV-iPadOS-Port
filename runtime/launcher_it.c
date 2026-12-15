@@ -122,9 +122,14 @@ static const char *const texts[T_COUNT] = {
         "subito nei passi del gioco: così il pizzico su Android zooma senza scatti. Uno scatto "
         "intero zooma cinque passi come l'originale, che ignora le parti.",
     [T_PATCH_WHOLE_PANEL] = "Pannello laterale intero",
-    [T_PATCH_WHOLE_PANEL_HINT] = "Il pannello laterale mostra solo i riquadri che entrano "
-        "interi nello schermo, con ogni risoluzione e dimensione dell'interfaccia. "
-        "L'originale taglia l'ultimo riquadro tra 600, 768 e 1024 righe.",
+    [T_PATCH_WHOLE_PANEL_HINT] = "Con il pannello scorrevole disattivato, il pannello laterale "
+        "mostra solo i riquadri che entrano interi nello schermo, con ogni risoluzione e "
+        "dimensione dell'interfaccia. L'originale taglia l'ultimo riquadro tra 600, 768 e "
+        "1024 righe.",
+    [T_PATCH_PANEL_SCROLL] = "Pannello laterale scorrevole",
+    [T_PATCH_PANEL_SCROLL_HINT] = "Se il pannello laterale è più alto dello schermo, tutti i "
+        "riquadri restano aperti e tutto ciò che sta sotto la minimappa scorre, con la barra "
+        "accanto al pannello o con la rotella sopra di esso.",
     [T_PATCH_MAP_UNDER_PANEL] = "Mappa sotto il pannello laterale",
     [T_PATCH_MAP_UNDER_PANEL_HINT] = "La mappa continua sotto il pannello laterale e sotto "
         "il suo ultimo riquadro. Nell'originale la striscia sotto il pannello resta nera.",

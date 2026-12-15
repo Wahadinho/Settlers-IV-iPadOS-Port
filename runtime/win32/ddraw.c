@@ -1072,6 +1072,40 @@ static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *
     free(tmp);
 }
 
+void ddraw_overlay(uint32_t obj, int x, int y, int w, int h, const uint32_t *rgba, bool changed)
+{
+    static GpuTex *tex;
+    static int tex_w, tex_h;
+    Surface *d = surface_of(obj, "ddraw_overlay");
+    if (w <= 0 || h <= 0)
+        return;
+    if (d->gpu_owned) {
+        if (!tex || tex_w < w || tex_h < h) {
+            gpu_tex_free(tex);
+            tex = gpu_tex_new(w, h);
+            tex_w = w, tex_h = h;
+            changed = true;
+        }
+        if (changed)
+            gpu_tex_upload(tex, rgba, 0, 0, w, h);
+        gpu_blit(d->gpu, x, y, x + w, y + h, tex, 0, 0, w, h, false);
+        return;
+    }
+    if (RD32(d->pf + 16) != 0xf800 || RD32(d->pf + 20) != 0x7e0 || RD32(d->pf + 24) != 0x1f)
+        return;
+    int x0 = x < 0 ? 0 : x, y0 = y < 0 ? 0 : y, x1 = x + w > d->w ? d->w : x + w, y1 = y + h > d->h ? d->h : y + h;
+    for (int py = y0; py < y1; py++) {
+        const uint32_t *in = rgba + (size_t)(py - y) * w;
+        uint16_t *out = pix(d, 0, py);
+        for (int px = x0; px < x1; px++) {
+            uint32_t c = in[px - x];
+            out[px] = (uint16_t)((c & 0xf8) << 8 | (c >> 10 & 0x3f) << 5 | (c >> 19 & 0x1f));
+        }
+    }
+    if (x0 < x1 && y0 < y1)
+        touch_rect(d, x0, y0, x1, y1);
+}
+
 /* Blt(dst rect, src surface, src rect, flags, DDBLTFX *) */
 static void surf_Blt(void)
 {

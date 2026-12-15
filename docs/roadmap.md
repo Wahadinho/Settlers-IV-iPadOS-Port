@@ -186,6 +186,11 @@ card is usable or `software_render` is on.
   - [x] 5c. Both on a real screen with a mouse
   - [x] 5d. Scrolling no longer drags the small view into the map with
         `map_under_panel`
+  - [x] 5e. With `panel_scroll` (off by default) all boxes open below
+        1024 lines and everything under the minimap scrolls, by a bar
+        beside the column and the wheel, also at 800x600 and 1024x768
+        with the small view (issue 14)
+  - [ ] 5f. The scrolling panel on Android: touch on the bar at 200 %
   - [x] 6. The panel's texts in every language of the game the runtime
         shows
   - [X] 7. A look at the panel with each people played (Vikings, Mayas,

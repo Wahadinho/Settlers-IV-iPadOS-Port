@@ -63,6 +63,9 @@
   Without a choice a game starts at the monitor's own resolution.
 - The side panel shows only the boxes that fit on the screen whole, and
   the map goes on below it. Both can be switched off on the Patches page.
+  With **Scrolling side panel** on, all boxes stay open instead and
+  everything below the minimap scrolls, with a bar beside the panel or
+  the mouse wheel.
 - The interface in a game (side panel, windows, tutorial text) can be
   drawn at up to 200 % while the map keeps your resolution. **Interface
   size** is in the launcher's **Settings** and in the game's **ReSettlered

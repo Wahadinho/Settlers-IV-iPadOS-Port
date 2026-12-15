@@ -48,8 +48,11 @@ static void output_screen(void)
  * rectangle is empty, and a failed blit makes GfxEngine start again every frame */
 MOD_REPLACE(FN_GFX_DRAW_GUI)
 {
+    panel_draw_bar();
     gui_screen();
+    panel_draw_begin();
     MOD_ORIGINAL(FN_GFX_DRAW_GUI);
+    panel_draw_end();
     output_screen();
 }
 
@@ -73,7 +76,7 @@ MOD_REPLACE(FN_GFX_CLIP_GUI_SURFACE)
  * border for drawing and for every point of the map, so the map handler follows. */
 static uint32_t map_left(int border)
 {
-    return patch_on(P_MAP_UNDER_PANEL) ? 0 : (uint32_t)ui_scaled(border);
+    return patch_on(P_MAP_UNDER_PANEL) ? 0 : (uint32_t)ui_scaled(border + panel_bar_width());
 }
 
 /* The small view is drawn into the surface that keeps the landscape between frames, at its place
@@ -100,7 +103,9 @@ MOD_REPLACE(FN_GFX_RENDER_FRAME)
      * the border only with a new set */
     if (left_border >= 0)
         WD(GFX_LEFT_BORDER, map_left(left_border));
+    panel_view_begin();
     MOD_ORIGINAL(FN_GFX_RENDER_FRAME);
+    panel_view_end();
     ddraw_put_back_rect();
 }
 
@@ -125,28 +130,35 @@ MOD_REPLACE(FN_GFX_OUTPUT_WIDTH)
         EAX = (uint32_t)logical((int)EAX);
 }
 
+/* with the pointer moved into the scrolled side panel, as much more: panel.c moves the tooltip
+ * back up by that */
 MOD_REPLACE(FN_GFX_OUTPUT_HEIGHT)
 {
     bool gui = from_gui_engine();
     MOD_ORIGINAL(FN_GFX_OUTPUT_HEIGHT);
     if (gui)
-        EAX = (uint32_t)logical((int)EAX);
+        EAX = (uint32_t)(logical((int)EAX) + panel_pointer_shift());
 }
 
-/* GuiEngine sees the pointer on its own screen; the event is shared with the map's handler,
- * which needs it as it was */
+/* GuiEngine sees the pointer on its own screen, in the scrolled side panel where its dialogs
+ * are (panel.c); the event is shared with the map's handler, which needs it as it was and gets it
+ * only when GuiEngine returns false. GuiEngine's own move after opening a dialog (0x18803c36)
+ * has the pointer it already got, moved into the panel. */
 MOD_REPLACE(FN_GUI_EVENT)
 {
-    uint32_t ev = ARG(0), code = RD(ev), pos = RD(ev + 8);
-    bool pointer = code == 5 || (code >= 7 && code <= 10) || code == 14 || code == 21;
-    if (!pointer || ui_percent() == 100) {
+    uint32_t ev = ARG(0), code = RD(ev), pos = RD(ev + GUI_EV_POINTER);
+    bool pointer = code == GUI_EV_MOVE || (code >= GUI_EV_LEFT_DOWN && code <= GUI_EV_RIGHT_UP) ||
+                   code == GUI_EV_WHEEL || code == GUI_EV_TICK;
+    if (!pointer || (panel_scrolling() && from_gui_engine())) {
         MOD_ORIGINAL(FN_GUI_EVENT);
         return;
     }
     int x = logical((int16_t)pos), y = logical((int16_t)(pos >> 16));
-    WD(ev + 8, (uint32_t)(uint16_t)x | (uint32_t)(uint16_t)y << 16);
+    if (panel_pointer(ev, x, &y) == PANEL_TAKEN)
+        MOD_RETURN(4, 1);
+    WD(ev + GUI_EV_POINTER, (uint32_t)(uint16_t)x | (uint32_t)(uint16_t)y << 16);
     MOD_ORIGINAL(FN_GUI_EVENT);
-    WD(ev + 8, pos);
+    WD(ev + GUI_EV_POINTER, pos);
 }
 
 /* the map's handler reads the minimap's part of the enlarged panel itself */

@@ -14,6 +14,7 @@ typedef enum {
     P_SKIP_INTRO,
     P_WHEEL_ZOOM,
     P_WHOLE_PANEL,
+    P_PANEL_SCROLL,
     P_MAP_UNDER_PANEL,
     P_SHARP_SCALING,
     P_COUNT
@@ -55,10 +56,13 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* the game's wheel zoom also for parts of a notch, at once: a pinch on Android
      * (patches/s4/zoom.c) */
     [P_WHEEL_ZOOM] = {"wheel_zoom", 1, PATCH_COMFORT},
-    /* the side panel opens a box only where the screen holds it whole, at any height and
-     * interface size; the game's own tests cut boxes off between 600, 768 and 1024 lines
-     * (patches/s4/panel.c) */
+    /* with panel_scroll off, the side panel opens a box only where the screen holds it whole,
+     * at any height and interface size; the game's own tests cut boxes off between 600, 768
+     * and 1024 lines (patches/s4/panel.c) */
     [P_WHOLE_PANEL] = {"whole_panel", 1, PATCH_COMFORT},
+    /* the side panel opens all its boxes on a screen shorter than its 1024 lines and scrolls
+     * below the minimap, by a bar beside it and the wheel (patches/s4/panel.c) */
+    [P_PANEL_SCROLL] = {"panel_scroll", 0, PATCH_COMFORT},
     /* the map also under and below the side panel, which ends at line 1024; off, the strip
      * below it stays black (patches/s4/uiscale.c) */
     [P_MAP_UNDER_PANEL] = {"map_under_panel", 1, PATCH_COMFORT},
@@ -99,6 +103,23 @@ enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
 int ui_percent(void);
 int ui_percent_for(int w, int h);
 int ui_scaled(int v);
+
+/* patches/s4/panel.c for uiscale.c: the scrolled column around GfxEngine's GUI blits and its
+ * small view, and a GuiEngine event with the pointer in GUI lines (y moved into the column) */
+typedef enum {
+    PANEL_PASS,                 /* on to GuiEngine */
+    PANEL_TAKEN,                /* the panel's: neither GuiEngine nor the map gets it */
+} PanelPointer;
+bool panel_scrolling(void);
+void panel_draw_bar(void);
+void panel_draw_begin(void);
+void panel_draw_end(void);
+void panel_view_begin(void);
+void panel_view_end(void);
+PanelPointer panel_pointer(uint32_t event, int x, int *y);
+int panel_bar_width(void);
+int panel_shown_y(uint32_t dialog_type, int y);
+int panel_pointer_shift(void);
 
 static inline int patch_get(PatchId p) { return settings_get(patch_defs[p].key, patch_defs[p].fallback); }
 static inline bool patch_on(PatchId p) { return patch_get(p) != 0; }
