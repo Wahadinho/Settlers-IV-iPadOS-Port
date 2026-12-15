@@ -4,6 +4,25 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.1.3 (2026-12-15)
+
+- The side panel shows only the boxes that fit on the screen whole, at
+  any resolution and interface size, so nothing is cut off at the bottom
+  any more ([#14](https://github.com/fthomys/ReSettlered4/issues/14)).
+  At 1080p and 150 % it ends below the build menu, at 100 % the whole
+  column is there.
+- The map goes on under the side panel and below its last box, as in the
+  History Edition. The small map in the last box no longer stretches
+  down to the bottom of the screen.
+- With an interface size above 100 %, every pixel of the interface grows
+  by the same amount instead of some rows and columns doubling.
+- In the graphics panel, "Low" next to texture quality is no longer cut
+  off.
+- Maps load about 1.5 s faster with the compiler the launcher sets up.
+- **Whole side panel**, **Map below the side panel** and **Even
+  interface size** are on the Patches page; switched off, the game
+  behaves as before.
+
 ## v1.1.2 (2026-12-14)
 
 - **Interface size** from 100 to 200 %: the side panel, windows, tooltips
