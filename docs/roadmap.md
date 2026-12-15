@@ -17,6 +17,9 @@ add what a commit leaves open. Measurements are in
 - [x] Run the recompiler, clang, lld and TinyCC on the device
 - [x] Play a free game on x86_64 with tap and drag controls
 - [x] Play, pinch zoom, text input and save/load on an arm64 phone
+- [x] The [screen keyboard](android.md#controls) opens for a focused game text field, Enter takes the text, and the picture moves up above the keyboard
+- [ ] Verify the keyboard and the moved picture on a phone and a tablet
+- [ ] Move the picture above the keyboard on Android 10 too (no IME insets there)
 - [x] Updates between signed CI builds, signed as in ReSettlered II
 - [ ] LAN play on Android
 

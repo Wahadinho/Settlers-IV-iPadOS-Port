@@ -721,7 +721,8 @@ made by `f_00455420` (this = 0x72c450, the settler pool): it fails with
 
 In a game the second icon at the top left of the side panel (22,60 at
 1280x1024) opens the file panel: a list of saves, a name field (about
-90,521) and the save button with a disk (40,573). A save is written to
+90,521; the field itself is 22,512 145x20) and the save button with a
+disk (40,573). Enter in the name field saves as the button does. A save is written to
 `Save\<name>.exe`, about 1.2 MB: the game's saves are executables. The
 writer logs one line per part ("SETTLERS", "GROUPS", "TRADERS", "LOGO",
 "FOG", ...) and "All done.". The first icon (22,22) opens the options
@@ -1088,6 +1089,21 @@ About the side panel and its last box:
   view off the screen fails the frame; `RenderFrame` skips the view at a
   width of 0 or less (0x18c05889). Taller views were drawn correctly on the graphics card and
   in software, up to 2160 lines.
+- GuiEngine keeps its control records at the dialog's +0x10, 0x24 bytes
+  each: words x, y, width, height (in the dialog), the id at +0xa, the
+  type byte at +0x18, the dialog's index in the set at +0x1f.
+  `MoveDialog` (0x188036b0) writes the new x and y into the set's dialog
+  head.
+- Text fields are the types 5 and 0x14. The one with the input focus is
+  at 0x18811b14 (0 for none): a click on one sets it (0x18805a7d), as
+  does `SelectControl` (0x188034d0); a click elsewhere clears it
+  (0x188059d9), and so does `CloseDialog` for a field of its dialog
+  (0x18807921). With no field focused, typed characters are dropped
+  (0x18804bf1). In a field Backspace (8) deletes; Enter (0xd) calls the
+  dialog's callback with event 3, Escape (0x1b) with event 4, and both
+  clear the focus unless the field's byte at +0x1b has bit 0x40.
+- `IGuiEngine::RenderGui` (0x18807850, stdcall this) runs every frame
+  in the menus and in a game.
 - GuiEngine's event procedure is 0x18804b60 (cdecl, event: code, two
   parameters). For the codes 5, 7 to 10, 14 and 21 the second parameter
   is the pointer, x in the low word and y in the high one; 21 is sent

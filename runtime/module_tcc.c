@@ -45,7 +45,7 @@ static const struct {
     S(mod_note_replace) S(mod_register) S(rt_log) S(host_time_us) S(settings_get) S(fatal)
     S(discord_scene) S(gstr)
     S(render_on_gpu) S(ddraw_gpu_outline) S(vfs_lookup) S(vfs_lookup_game) S(vfs_write_path) S(vfs_delete)
-    S(settings_set) S(guest_alloc) S(guest_free) S(guest_call) S(rt_build_line) S(video_game_menu) S(video_display_modes) S(video_mode_size) S(video_show_as_chosen) S(video_desktop_size) S(ddraw_keep_rect) S(ddraw_put_back_rect)
+    S(settings_set) S(guest_alloc) S(guest_free) S(guest_call) S(rt_build_line) S(video_game_menu) S(video_display_modes) S(video_mode_size) S(video_show_as_chosen) S(video_desktop_size) S(video_text_field) S(ddraw_keep_rect) S(ddraw_put_back_rect)
     S(window_cursor) S(opt)
     /* C library, as declared in runtime/tcclibc */
     S(memcpy) S(memmove) S(memset) S(memcmp) S(strlen) S(strcmp) S(strstr) S(strchr) S(atoi) S(snprintf)

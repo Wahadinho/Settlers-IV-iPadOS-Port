@@ -12,10 +12,15 @@ See the [roadmap](roadmap.md#android-experimental) for open device tests.
 | Hold for at least 450 ms and release | Right click |
 | Drag with one finger | Scroll the map with the right mouse button |
 | Pinch or spread two fingers | Zoom in the game's own steps, one for every 4 pixels the fingers' distance changes, as dragging with both buttons; with **Fine wheel zoom** off, a wheel notch for every 18 % |
-| Touch with a third finger | Show or hide the keyboard |
-| Android Back | Escape |
+| Tap a text field (save name, player name, chat) | Open the keyboard; tap the field again if it was closed |
+| Enter on the keyboard | Take the text (the save name saves) and close the keyboard |
+| Touch with a third finger | Show or hide the keyboard anywhere |
+| Android Back | Escape; with the keyboard open, close it |
 
-The game starts with a larger interface, limited by the screen size.
+While the keyboard is open, the picture moves up until the field sits
+above it, on Android 11 and later. The game reports its focused field
+through `patches/s4/textfield.c`; the activity reports the keyboard's
+height. The game starts with a larger interface, limited by the screen size.
 The launcher and game share a process. Quitting the game closes the app.
 Reopen it to return to the launcher or apply settings that need a restart.
 

@@ -339,9 +339,12 @@ fullscreen `SetDisplayMode` makes it cover the screen and shows it
 (`window_cover_screen`), as the real DirectDraw does. Keys become
 `WM_KEYDOWN`/`WM_KEYUP` (`WM_SYSKEY*` with Alt) with Windows virtual key
 codes and scan codes. Typed text becomes `WM_CHAR` in code page 1252.
-Each Backspace press or repeat also sends `WM_CHAR` (0x08) so the game's
-text fields can delete a character. These messages go to the main window,
-since the game's window is never activated.
+Backspace, Tab, Enter and Escape also send `WM_CHAR` on each press or
+repeat without Alt, as Windows does, so the game's text fields delete a
+character, take the text or drop it. These messages go to the main window,
+since the game's window is never activated. On Android, text input and
+the screen keyboard run only while a game text field has the focus
+([android.md](android.md#controls)).
 `GetKeyState` and `GetAsyncKeyState` read one key table that the mouse
 buttons share. `GetCursorPos`, `SetCursorPos` and `ClipCursor` work on
 the pointer position (`SetCursorPos` also moves the host pointer, which
@@ -485,6 +488,7 @@ chosen where the code sets its own.
 | `sync.c` | `--sync-log FILE` | off | after each `GameRun::Run` (0x4e5030) a line with the tick, the random generator and the update CRC, then what the game's sync trace rings gained in the tick ([development.md](development.md#running)) |
 | `intro.c` | `skip_intro` | off | none of the three startup videos (Ubisoft logo, Blue Byte logo, `S4.bik`) is queued, the game starts in the main menu (hook at 0x4eb2d4) |
 | `menu.c` | always on | | the game's main menu (dialog 0 of `Menu\GUISetStartscreens.dat`, copied at `IGuiEngine::Init` 0x188075d0): ReSettlered IV's line one line above the copyright (system, version and the build's date and time in UTC, `rt_build_line`), and a ReSettlered IV button above Exit (Exit moves one row down) that opens ReSettlered IV's menu in the game's window, with Settings (Show frame rate, VSync, game language for the next start) and the launcher's Patches page (`video_game_menu`, `launcher_game_menu`); the click comes through the dialog's callback 0x540420 |
+| `textfield.c` | `text_field` | always on | after every `IGuiEngine::RenderGui` (0x18807850) the focused text field (0x18811b14) goes to `video_text_field` in display mode pixels, its dialog's place plus its own, enlarged by `ui_scale`; on Android this opens and closes the screen keyboard and keeps the field above it ([android.md](android.md#controls)) |
 | `language.c` | `game_language` | unset | the game's language, an index of `Txt/S4_Texts.dat<n>`: the user folder gets a copy of the game's `Config/MiscData1.cfg` with that `Language` value, which the game reads in place of its own; unset, a copy the patch made is removed and the copy's own language counts |
 | `menu.c` | `dark_tribe_unlock_fix` | on | enables newly unlocked Dark Tribe missions when opening the mission list; use `--set dark_tribe_unlock_fix=0` for the original menu behaviour |
 

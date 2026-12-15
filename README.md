@@ -86,7 +86,8 @@
 - The arrow keys scroll the map, and the middle button grabs it like the
   right one.
 - On Android a pinch zooms the map without steps, in the game's own zoom
-  steps.
+  steps, and tapping a text field such as a save's name opens the
+  keyboard, with the picture moved up so the field stays in sight.
 - Skip intro starts the game in the main menu, without the logos and the
   opening film.
 - With a patch off, that part plays as in the original. The switches are
@@ -169,7 +170,8 @@ Intel Mac yet.
    **Game folder…** also accepts a folder containing `Exe/S4_Main.exe`.
 4. Wait for the import and compilation to finish, then tap **Play**.
    Tap to click, hold and release for a right click, drag to scroll
-   and pinch to zoom. See [Android](docs/android.md) for the controls and updates.
+   and pinch to zoom. Tap a text field to type, Enter takes the text.
+   See [Android](docs/android.md) for the controls and updates.
 
 ## Common problems
 

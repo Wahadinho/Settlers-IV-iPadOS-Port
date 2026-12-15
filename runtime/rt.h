@@ -324,6 +324,9 @@ void video_game_menu(void);
 void video_apply_vsync(void);    /* the vsync setting on the game window, at once */
 /* SetCursorPos: the host pointer to a display mode pixel */
 void video_warp_mouse(int x, int y);
+/* the game's focused text field in display mode pixels, a width of 0 for none, every frame
+ * (patches/s4/textfield.c); Android shows its keyboard for it */
+void video_text_field(int x, int y, int w, int h);
 /* --screenshot: the last frame as a BMP file (at exit and on a stop) */
 void video_save_screenshot(void);
 /* the system's per-user folder of ReSettlered IV, no trailing separator (%APPDATA%,

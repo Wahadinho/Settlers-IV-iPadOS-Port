@@ -11,3 +11,4 @@
 - [UI scale](decision-ui-scale.md): whole GUI, one setting in ReSettlered IV's menu
 - [side panel](decision-side-panel.md): only whole boxes, map under and below the panel; the grown small-view box is gone
 - [Android data folder](decision-android-data-folder.md): chosen shared folder written directly with all files access, game/gen private, keep-in-app fallback; mirroring rejected
+- [Android keyboard](decision-android-keyboard.md): opens by itself for the focused game text field, picture moves up above it; no keyboard button

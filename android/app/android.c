@@ -120,6 +120,17 @@ JNIEXPORT void JNICALL Java_io_github_fthomys_resettlered4_ResettleredActivity_a
     android_access_done(granted);
 }
 
+/* in ten thousandths, set on the UI thread and read where the frame is drawn */
+static SDL_AtomicInt keyboard_cover;
+
+JNIEXPORT void JNICALL Java_io_github_fthomys_resettlered4_ResettleredActivity_keyboardChanged(
+    JNIEnv *env, jclass cls, jint covered, jint height)
+{
+    SDL_SetAtomicInt(&keyboard_cover, height > 0 ? (int)SDL_clamp((jlong)covered * 10000 / height, 0, 10000) : 0);
+}
+
+float android_keyboard_cover(void) { return (float)SDL_GetAtomicInt(&keyboard_cover) / 10000; }
+
 static void pointer_file(char *out, size_t n)
 {
     snprintf(out, n, "%s/data-folder.txt", SDL_GetAndroidInternalStoragePath());

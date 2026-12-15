@@ -8,11 +8,13 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.Settings;
 import android.util.Log;
+import android.view.WindowInsets;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -75,6 +77,20 @@ public class ResettleredActivity extends SDLActivity {
     private static native void selected(String path, String error);
     private static native void dataPicked(String path, String error);
     private static native void accessDone(boolean granted);
+    private static native void keyboardChanged(int covered, int height);
+
+    // The screen keyboard lies over the game; video.c draws the frame higher by what it
+    // covers. SDL's surface keeps its own insets listener, so this one sits on its parent.
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (mLayout == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R)
+            return;
+        mLayout.setOnApplyWindowInsetsListener((v, insets) -> {
+            keyboardChanged(insets.getInsets(WindowInsets.Type.ime()).bottom, v.getHeight());
+            return v.onApplyWindowInsets(insets);
+        });
+    }
 
     // The data folder is in shared storage so players can open it; native code
     // needs plain paths there, which only all files access gives.

@@ -28,6 +28,10 @@ static bool last_saved;
 static bool cursor_shown = true;  /* applied when the window opens */
 /* the last frame when the card drew it, read back only for a screenshot */
 static GpuTex *last_gpu;
+/* the game's focused text field (display mode pixels, width 0 for none), and how far the frame
+ * is drawn higher so Android's screen keyboard leaves the field in sight */
+static SDL_Rect text_field;
+static float lift;
 static SDL_Texture *gpu_view;           /* last_gpu wrapped for the renderer */
 static GpuTex *gpu_view_of;
 
@@ -229,7 +233,8 @@ void video_set_mode(int w, int h)
                    (double)SDL_GetDisplayContentScale(display), SDL_GetRendererName(renderer));
         video_apply_vsync();
         video_show_cursor(cursor_shown);
-        /* WM_CHAR for typed text (player names, chat) */
+        /* WM_CHAR for typed text (player names, chat); on Android only while a field has the
+         * focus (video_text_field), as the screen keyboard covers the game */
 #ifndef __ANDROID__
         SDL_StartTextInput(window);
 #endif
@@ -316,6 +321,33 @@ static void stats_draw(void)
     SDL_SetRenderScale(renderer, 1, 1);
 }
 
+/* Android: the frame goes up until the focused field, half its height again below it, ends
+ * above the screen keyboard; never so far that the field leaves the top */
+static void update_lift(void)
+{
+    lift = 0;
+#ifdef __ANDROID__
+    float covered = android_keyboard_cover();
+    int ww, wh;
+    float x, top;
+    if (text_field.w <= 0 || covered <= 0 || !SDL_GetWindowSize(window, &ww, &wh) ||
+        !SDL_RenderCoordinatesFromWindow(renderer, 0, (float)wh * (1 - covered), &x, &top))
+        return;
+    float bottom = (float)(text_field.y + text_field.h + text_field.h / 2);
+    lift = SDL_clamp(bottom - top, 0, (float)text_field.y);
+#endif
+}
+
+static void draw_frame(SDL_Texture *t)
+{
+    update_lift();
+    SDL_FRect at = {0, -lift, (float)mode_w, (float)mode_h};
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    if (t)
+        SDL_RenderTexture(renderer, t, NULL, lift > 0 ? &at : NULL);
+}
+
 static void present(void)
 {
     stats_draw();
@@ -352,9 +384,7 @@ void video_present_gpu(GpuTex *t, int w, int h)
             SDL_SetTextureScaleMode(gpu_view, PIXEL_SCALING);
             gpu_view_of = t;
         }
-        SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-        SDL_RenderClear(renderer);
-        SDL_RenderTexture(renderer, gpu_view, NULL, NULL);
+        draw_frame(gpu_view);
         present();
     }
     video_pump();
@@ -413,9 +443,7 @@ void video_present_rgb565(uint32_t pixels, int pitch, int w, int h)
         tex_h = h;
     }
     SDL_UpdateTexture(texture, NULL, last_frame, w * 2);
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-    SDL_RenderClear(renderer);
-    SDL_RenderTexture(renderer, texture, NULL, NULL);
+    draw_frame(texture);
     present();
     video_pump();
 }
@@ -677,11 +705,7 @@ static int clamp_i(int v, int n) { return v < 0 ? 0 : v >= n ? n - 1 : v; }
 /* the last frame again, after something else was drawn over the window */
 static void show_last_frame(void)
 {
-    SDL_Texture *t = last_gpu ? gpu_view : texture;
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-    SDL_RenderClear(renderer);
-    if (t)
-        SDL_RenderTexture(renderer, t, NULL, NULL);
+    draw_frame(last_gpu ? gpu_view : texture);
     present();
 }
 
@@ -746,6 +770,22 @@ void video_warp_mouse(int x, int y)
         SDL_WarpMouseInWindow(window, wx, wy);
 }
 
+void video_text_field(int x, int y, int w, int h)
+{
+    bool had = text_field.w > 0;
+    if (had != (w > 0))
+        DEBUG("text field %s at %d,%d %dx%d", w > 0 ? "focused" : "left", x, y, w, h);
+    text_field = (SDL_Rect){x, y, w, h};
+#ifdef __ANDROID__
+    if (window && had != (w > 0)) {
+        if (w > 0)
+            SDL_StartTextInput(window);
+        else
+            SDL_StopTextInput(window);
+    }
+#endif
+}
+
 void video_pump(void)
 {
     end_test_run();
@@ -772,8 +812,14 @@ void video_pump(void)
         case SDL_EVENT_FINGER_MOTION:
         case SDL_EVENT_FINGER_UP:
         case SDL_EVENT_FINGER_CANCELED:
-            if (SDL_ConvertEventToRenderCoordinates(renderer, &e))
-                android_touch(window, &e.tfinger, mode_w, mode_h);
+            if (!SDL_ConvertEventToRenderCoordinates(renderer, &e))
+                break;
+            e.tfinger.y += lift;
+            /* a tap on the focused field brings back the keyboard the player closed */
+            if (e.type == SDL_EVENT_FINGER_DOWN && text_field.w > 0 && !SDL_ScreenKeyboardShown(window) &&
+                SDL_PointInRect(&(SDL_Point){(int)e.tfinger.x, (int)e.tfinger.y}, &text_field))
+                SDL_StartTextInput(window);
+            android_touch(window, &e.tfinger, mode_w, mode_h);
             break;
 #endif
         case SDL_EVENT_QUIT:
@@ -791,9 +837,11 @@ void video_pump(void)
             bool down = e.type == SDL_EVENT_KEY_DOWN;
             if (vk)
                 window_key(vk, pc_scancode(e.key.scancode), ext, down, e.key.repeat);
-            /* SDL text input can omit Backspace, but Windows sends WM_CHAR for it. */
-            if (down && vk == '\b')
-                window_char('\b');
+            /* Windows also sends WM_CHAR for Backspace, Tab, Enter and Escape, which SDL leaves out
+             * of its text: the game's fields delete, take or drop what was typed with them. With
+             * Alt it would be WM_SYSCHAR. */
+            if (down && !(e.key.mod & SDL_KMOD_ALT) && (vk == 0x08 || vk == 0x09 || vk == 0x0d || vk == 0x1b))
+                window_char((uint8_t)vk);
             break;
         }
         case SDL_EVENT_TEXT_INPUT:
@@ -801,7 +849,7 @@ void video_pump(void)
             break;
         case SDL_EVENT_MOUSE_MOTION:
             SDL_ConvertEventToRenderCoordinates(renderer, &e);
-            window_mouse_move(clamp_i((int)e.motion.x, mode_w), clamp_i((int)e.motion.y, mode_h));
+            window_mouse_move(clamp_i((int)e.motion.x, mode_w), clamp_i((int)(e.motion.y + lift), mode_h));
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP: {
@@ -809,7 +857,7 @@ void video_pump(void)
             int b = e.button.button == SDL_BUTTON_LEFT ? 0 : e.button.button == SDL_BUTTON_RIGHT ? 1
                     : e.button.button == SDL_BUTTON_MIDDLE ? 2 : -1;
             SDL_ConvertEventToRenderCoordinates(renderer, &e);
-            window_mouse_move(clamp_i((int)e.button.x, mode_w), clamp_i((int)e.button.y, mode_h));
+            window_mouse_move(clamp_i((int)e.button.x, mode_w), clamp_i((int)(e.button.y + lift), mode_h));
             window_mouse_button(b, e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
             break;
         }

@@ -23,5 +23,8 @@ bool android_move_data(const char *from, const char *to, SDL_AtomicInt *done, SD
 bool android_move_log(const char *dir);
 bool android_fetch(const char *url, const char *dest, const char *accept, char *error, size_t n);
 bool android_run(const char *const *args, void (*progress)(const char *), char *error, size_t n);
+/* the share of the window's height the screen keyboard covers, 0 when it is closed
+ * (Android 11 and later) */
+float android_keyboard_cover(void);
 void android_cancel_touch(void);
 void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int h);

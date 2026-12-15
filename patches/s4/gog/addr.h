@@ -132,6 +132,12 @@
 #define FN_GFX_CAMERA_WINDOW 18c07d10
 #define CAMERA_MAX_W 0x18c333e4u
 #define CAMERA_MAX_H 0x18c333e8u
+/* GuiEngine's text field with the input focus (control types 5 and 0x14), 0 for none. The
+ * record's words from +0 are x, y, width and height in its dialog; the byte at +0x1f is the
+ * dialog's index in the set. IGuiEngine::RenderGui (stdcall this) runs every frame. */
+#define GUI_FOCUS 0x18811b14u
+#define GUI_FIELD_DIALOG 0x1fu
+#define FN_GUI_RENDER 18807850
 /* IGuiEngine's imports, each stdcall (this, dialog, control[, value]) */
 #define IMP_GUI_SET_TEXT 0x5c127cu
 #define IMP_GUI_SELECT 0x5c12b8u
