@@ -14,7 +14,12 @@ game is not included: you need your own copy, the Gold Edition from GOG.
   Applications. The app is not signed: open it once, then allow it under
   System Settings, Privacy & Security ("Open Anyway").
   The macOS zip is the portable download for RecompLauncher.
+- Android 10 or newer (experimental): install `-android-arm64.apk` on a
+  phone or tablet with a 64-bit ARM chip, `-android-x86_64.apk` on an
+  x86_64 device, and allow your browser or file manager to install apps
+  when Android asks.
 
 The first start asks for the folder the game is installed in. Saved games,
 settings and the log go to the data folder (`%APPDATA%\ReSettlered4`,
-`~/.local/share/ReSettlered4`, `~/Library/Application Support/ReSettlered4`).
+`~/.local/share/ReSettlered4`, `~/Library/Application Support/ReSettlered4`;
+on Android the folder you choose, `Documents/ReSettlered4` by default).

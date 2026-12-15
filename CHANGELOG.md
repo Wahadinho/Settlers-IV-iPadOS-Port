@@ -4,6 +4,28 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.2.0 (2026-12-15)
+
+- **Android** (experimental), from Android 10 on: an APK for 64-bit ARM
+  phones and tablets and one for x86_64 devices. The app takes GOG's
+  offline installer or a copy of the game folder, translates and compiles
+  the game on the device and plays it in landscape. Tap to click, hold
+  and release for a right click, drag to scroll, pinch to zoom; a third
+  finger shows the keyboard and Back is Escape. The interface starts
+  larger, as far as the screen allows. So far it has run on the x86_64
+  emulator; arm64 phones are untested. See [docs/android.md](docs/android.md).
+- On the first start the app asks for a data folder for your saves,
+  settings and log, `Documents/ReSettlered4` unless you choose another,
+  so a file manager or a computer over USB can open it. Android asks
+  once for access to all files for that. **Keep in the app…** keeps
+  everything inside the app instead, out of reach of file managers.
+  **Tools**, **Change data folder…** moves your data later.
+- The launcher finds new versions on Android too and opens the APK's
+  download in your browser. Every APK carries the same key, so a new
+  version installs over the old one.
+- The launcher's German texts and the Windows installer address you with
+  "du".
+
 ## v1.1.3 (2026-12-15)
 
 - The side panel shows only the boxes that fit on the screen whole, at
