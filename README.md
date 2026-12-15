@@ -158,7 +158,7 @@ Intel Mac yet.
 ### Android (experimental)
 
 1. On Android 10 or later, install the APK from the
-   [nightly](https://github.com/fthomys/ReSettlered4/releases/tag/nightly):
+   [latest release](https://github.com/fthomys/ReSettlered4/releases/latest):
    `-android-arm64.apk` for a 64-bit ARM phone or tablet,
    `-android-x86_64.apk` for an x86_64 device, or make a
    [local build](docs/android.md#build-on-linux).
