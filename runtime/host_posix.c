@@ -21,6 +21,10 @@
 #include <sys/file.h>
 #include <ucontext.h>
 #include <sys/mman.h>
+#include <sys/utsname.h>
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
 #include <time.h>
 #include <unistd.h>
 #include <arpa/inet.h>
@@ -314,6 +318,22 @@ void host_sleep_until_us(uint64_t deadline)
 }
 
 /* The open descriptor is the lock: the system drops it when the process ends. */
+void host_os_name(char *out, size_t n)
+{
+#ifdef __ANDROID__
+    char release[PROP_VALUE_MAX] = "", sdk[PROP_VALUE_MAX] = "";
+    __system_property_get("ro.build.version.release", release);
+    __system_property_get("ro.build.version.sdk", sdk);
+    snprintf(out, n, "Android %s (API %s)", release, sdk);
+#else
+    struct utsname u;
+    if (uname(&u))
+        snprintf(out, n, "unknown");
+    else
+        snprintf(out, n, "%s %s", u.sysname, u.release);
+#endif
+}
+
 bool host_lock_instance(const char *path)
 {
     static int fd = -1;

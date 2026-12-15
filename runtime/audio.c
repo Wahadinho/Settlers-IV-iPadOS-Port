@@ -101,7 +101,8 @@ bool audio_open(void (*mix)(float *out, int frames))
         atexit(wav_close);
     }
     SDL_ResumeAudioStreamDevice(stream);
-    rt_log("sound: %s, %d Hz", SDL_GetCurrentAudioDriver(), AUDIO_RATE);
+    const char *device = SDL_GetAudioDeviceName(SDL_GetAudioStreamDevice(stream));
+    rt_log("sound: %s, %s, %d Hz", SDL_GetCurrentAudioDriver(), device ? device : "default device", AUDIO_RATE);
     return true;
 }
 

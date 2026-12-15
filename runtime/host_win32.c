@@ -349,6 +349,20 @@ void host_sleep_until_us(uint64_t deadline)
 }
 
 /* Without a share mode the file is this process's: opening it again fails. */
+/* GetVersionEx says 6.2 to a program without a manifest naming newer Windows */
+void host_os_name(char *out, size_t n)
+{
+    typedef LONG(WINAPI * RtlGetVersionFn)(OSVERSIONINFOW *);
+    HMODULE ntdll = GetModuleHandleA("ntdll.dll");
+    RtlGetVersionFn get = ntdll ? (RtlGetVersionFn)(void (*)(void))GetProcAddress(ntdll, "RtlGetVersion") : NULL;
+    OSVERSIONINFOW v = {sizeof v};
+    if (get && get(&v) == 0)
+        snprintf(out, n, "Windows %lu.%lu build %lu", (unsigned long)v.dwMajorVersion,
+                 (unsigned long)v.dwMinorVersion, (unsigned long)v.dwBuildNumber);
+    else
+        snprintf(out, n, "Windows%s", s4r_win9x() ? " 9x" : "");
+}
+
 bool host_lock_instance(const char *path)
 {
     static HANDLE lock = INVALID_HANDLE_VALUE;

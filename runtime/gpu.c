@@ -179,7 +179,10 @@ SDL_GPUDevice *gpu_device(void)
     white = gpu_tex_new(1, 1);
     uint32_t px = 0xffffffffu;
     gpu_tex_upload(white, &px, 0, 0, 1, 1);
-    rt_log("GPU: %s", SDL_GetGPUDeviceDriver(device));
+    SDL_PropertiesID props = SDL_GetGPUDeviceProperties(device);
+    rt_log("GPU: %s, %s, driver %s", SDL_GetGPUDeviceDriver(device),
+           SDL_GetStringProperty(props, SDL_PROP_GPU_DEVICE_NAME_STRING, "unnamed"),
+           SDL_GetStringProperty(props, SDL_PROP_GPU_DEVICE_DRIVER_VERSION_STRING, "of unknown version"));
     return device;
 }
 

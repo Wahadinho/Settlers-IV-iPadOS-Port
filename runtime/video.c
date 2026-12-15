@@ -219,6 +219,14 @@ void video_set_mode(int w, int h)
         }
         if (!renderer)
             fatal("SDL renderer: %s", SDL_GetError());
+        const SDL_DisplayMode *dm = SDL_GetDesktopDisplayMode(display);
+        const char *name = SDL_GetDisplayName(display);
+        char hz[24] = "";
+        if (dm && dm->refresh_rate > 0)
+            snprintf(hz, sizeof hz, " at %.0f Hz", (double)dm->refresh_rate);
+        if (dm)
+            rt_log("screen: %s, %dx%d%s, scale %.2f; renderer %s", name ? name : "unnamed", dm->w, dm->h, hz,
+                   (double)SDL_GetDisplayContentScale(display), SDL_GetRendererName(renderer));
         video_apply_vsync();
         video_show_cursor(cursor_shown);
         /* WM_CHAR for typed text (player names, chat) */

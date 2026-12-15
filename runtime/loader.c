@@ -255,6 +255,8 @@ void load_modules(void)
         fatal("too many modules");
     for (size_t i = 0; i < gen_nmodules; i++)
         map_module(&gen_modules[i]);
+    rt_log("game folder %s: the %zu modules are the files the code was translated from (%s sha256 %.16s...)",
+           opt.game_dir, gen_nmodules, gen_modules[0].name, gen_modules[0].sha256);
     for (size_t i = 0; i < nloaded; i++)
         bind_imports(&loaded[i]);
     mem_commit(STACK_TOP - STACK_SIZE, STACK_SIZE);

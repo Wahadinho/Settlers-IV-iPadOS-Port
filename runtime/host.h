@@ -22,6 +22,8 @@ void host_code_name(uint64_t pc, char *out, size_t n);
 /* the host's own call stack to stderr, for a fatal stop */
 void host_backtrace(void);
 uint64_t host_time_us(void);
+/* the system and its version, for the log: "Linux 6.12.4", "Windows 10.0 build 26100" */
+void host_os_name(char *out, size_t n);
 void host_sleep_us(uint64_t us);
 /* Sleep until an absolute host_time_us() deadline. */
 void host_sleep_until_us(uint64_t deadline);

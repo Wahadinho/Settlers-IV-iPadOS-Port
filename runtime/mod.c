@@ -1,7 +1,10 @@
 /* Patch registration, checking that every replacement names a function start and won over
  * the weak alias, and every hook a place the configs prepared (a typo would never run). */
+#include <string.h>
+
 #include "mod.h"
 #include "module.h"
+#include "patchlist.h"
 
 static Mod *mods;
 
@@ -91,8 +94,24 @@ void mods_init(void)
             fatal("%s:%d hooks 0x%08x, which no config lists under \"hooks\"", hooks[i].file, hooks[i].line,
                   hooks[i].addr);
     }
+    /* the switches first, then the patches without one, with their settings */
+    for (int i = 0; i < P_COUNT; i++)
+        rt_log("patch %s: %s", patch_defs[i].key, patch_on((PatchId)i) ? "on" : "off");
     for (Mod *m = mods; m; m = m->next) {
-        rt_log("patch %s", m->name);
+        bool switched = false;
+        for (int i = 0; i < P_COUNT; i++)
+            switched = switched || !strcmp(m->name, patch_defs[i].key);
+        int language = settings_get(SET_GAME_LANGUAGE, -1);
+        if (!strcmp(m->name, SET_UI_SCALE))
+            rt_log("patch %s: %d %%", m->name, settings_get(SET_UI_SCALE, DEFAULT_UI_SCALE));
+        else if (!strcmp(m->name, SET_GAME_LANGUAGE) && language >= 0)
+            rt_log("patch %s: Txt/S4_Texts.dat%d", m->name, language);
+        else if (!strcmp(m->name, SET_GAME_LANGUAGE))
+            rt_log("patch %s: the copy's own", m->name);
+        else if (!strcmp(m->name, "sync_log"))
+            rt_log("patch %s: %s", m->name, opt.sync_log ? opt.sync_log : "off");
+        else if (!switched)
+            rt_log("patch %s: always on", m->name);
         if (m->init)
             m->init();
     }

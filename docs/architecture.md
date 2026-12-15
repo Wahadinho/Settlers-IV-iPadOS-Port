@@ -406,7 +406,12 @@ installer, which `runtime/inno.c` unpacks into the data folder with the
 LZMA SDK's decoder and tinf (`third_party/lzma`, `third_party/tinf`). `settings.c` keeps text values too (the launcher's `game_dir`)
 and writes `settings.ini` when the window changes a value; `patchlist.h`
 gives each patch a group for the window's pages. The log goes to
-`resettlered4.log` in the user folder, which `main.c` creates first. TinyCC
+`resettlered4.log` in the user folder, which `main.c` creates first, and
+to the console. Each line starts with the seconds since the program
+started (`[s4r 12.345]`; `[fatal]` lines without, as the launcher looks
+for them). A start names the build, the system (`host_os_name`, cores,
+memory, SDL), the game folder with its checked modules, every patch with
+its state (`mods_init`), and the GPU, sound device and screen. TinyCC
 needs a few allowances in the generated code: `GAME_ALIAS` after each
 body (it takes an alias only after the function it names), `RT_DATA`
 (dllimport) on the runtime's variables on Windows, and plain C for

@@ -22,13 +22,24 @@ Options opt;
 static FILE *log_file;
 static char log_name[1100];
 
+/* "[s4r 12.345]": seconds since the program started. "[fatal] " stays as it is: the
+ * fault handler writes it without formatting and the launcher looks for it. */
 static void log_line(FILE *f, const char *tag, const char *msg)
 {
+    static uint64_t start;
+    uint64_t now = host_time_us();
+    if (!start)
+        start = now;
+    char head[48];
+    if (strcmp(tag, "fatal"))
+        snprintf(head, sizeof head, "[%s %.3f]", tag, (double)(now - start) / 1e6);
+    else
+        snprintf(head, sizeof head, "[%s]", tag);
 #ifdef __ANDROID__
     if (f == stderr)
-        __android_log_print(ANDROID_LOG_INFO, "ReSettlered4", "[%s] %s", tag, msg);
+        __android_log_print(ANDROID_LOG_INFO, "ReSettlered4", "%s %s", head, msg);
 #endif
-    fprintf(f, "[%s] %s\n", tag, msg);
+    fprintf(f, "%s %s\n", head, msg);
     fflush(f);
 }
 
@@ -304,7 +315,12 @@ static int run(int argc, char **argv)
     if (prepare)
         return recomplauncher_prepare(opt.user_dir, opt.game_dir);
     open_log(log_path);
-    rt_log("ReSettlered IV %s", rt_revision);
+    rt_log("%s", rt_build_line(0));
+    char os[160];
+    host_os_name(os, sizeof os);
+    int sdl = SDL_GetVersion();
+    rt_log("system: %s, %d logical cores, %d MB memory, SDL %d.%d.%d", os, SDL_GetNumLogicalCPUCores(),
+           SDL_GetSystemRAM(), SDL_VERSIONNUM_MAJOR(sdl), SDL_VERSIONNUM_MINOR(sdl), SDL_VERSIONNUM_MICRO(sdl));
     if (opt.user_dir)
         rt_log("user folder %s", opt.user_dir);
     /* Without a game folder the program for players opens its launcher
