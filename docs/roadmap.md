@@ -166,6 +166,11 @@ card is usable or `software_render` is on.
   - [x] 5b. The side panel opens only whole boxes at any height and
         interface size (`whole_panel`, issue 14)
   - [x] 5c. Both on a real screen with a mouse
+  - [ ] 5d. Scrolling smears a band below the panel with `map_under_panel`
+        (GfxEngine moves its landscape copy and redraws only the uncovered
+        strips, `f_18c230f0`); off by default until then. Redrawing the
+        whole landscape every frame fixes it but costs about 40 % of the
+        frame rate
   - [x] 6. The panel's texts in every language of the game the runtime
         shows
   - [X] 7. A look at the panel with each people played (Vikings, Mayas,
@@ -175,8 +180,10 @@ card is usable or `software_render` is on.
   - [ ] On a real screen with a mouse: tooltips, dragging, sliders, the
         small view, chat and message windows in a LAN game, the end
         statistics
-  - [ ] The enlarged GUI is sampled nearest: at 125, 150 and 175 % some
-        rows double and others do not
+  - [x] The enlarged GUI as sharp bilinear (`sharp_scaling`): every pixel
+        the same size, blended only along its edges
+  - [ ] The GUI's text drawn at the screen's resolution instead of
+        enlarged
 - [x] A new data folder starts maps at the monitor's own mode
       (`Screenmode` 3); a saved `Screenmode` stays
 - [ ] With all twelve rows of the menu column in use (menu state 15) the

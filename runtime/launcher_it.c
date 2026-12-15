@@ -93,6 +93,10 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_MAP_UNDER_PANEL] = "Mappa sotto il pannello laterale",
     [T_PATCH_MAP_UNDER_PANEL_HINT] = "La mappa continua sotto il pannello laterale e sotto "
         "il suo ultimo riquadro. Nell'originale la striscia sotto il pannello resta nera.",
+    [T_PATCH_SHARP_SCALING] = "Interfaccia ingrandita uniforme",
+    [T_PATCH_SHARP_SCALING_HINT] = "Oltre il 100 %, ogni pixel dell'interfaccia cresce allo "
+        "stesso modo, sfumato solo dove due pixel si toccano. Se disattivato, alcune righe "
+        "e colonne si raddoppiano e altre no.",
     [T_TOOLS_TEXT] = "La cartella del gioco, la traduzione e le cartelle di ReSettlered IV.",
     [T_CHANGE_FOLDER] = "Scegli un'altra cartella del gioco…",
     [T_UNPACK_INSTALLER] = "Estrai un installer GOG…",

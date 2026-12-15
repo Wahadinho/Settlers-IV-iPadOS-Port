@@ -112,6 +112,25 @@ the same 1,260 white outline pixels. After release the outline was
 gone and the units were selected. Windowed performance on a physical
 GPU remains to be measured.
 
+### Side panel and interface scaling (2026-12-15)
+
+Headless free games on the laptop, gcc build, Vulkan on the Intel
+driver, 1920x1080 at an interface size of 150 %, `--fps`, the last two
+readings in the game.
+
+| `map_under_panel` | `sharp_scaling` | fps in the game |
+|---|---|---|
+| off | off | 197 to 203 |
+| on | off | 171 to 180 |
+| on | on, every enlarged surface | 152 to 168 |
+| on | on, the minimap's picture nearest | 173 to 176 |
+
+The map under the panel draws about 16 % more landscape at 150 % (the
+panel's 318 columns over the full height). Sharp bilinear computed the
+minimap's picture whole every frame (86,400 pixels a blit); since it
+changes whole every frame it now stays nearest. Windowed fps on the
+laptop's screen remain to be measured.
+
 ## Desktop: the MP3 decoder and TinyCC's helpers
 
 ### Setup

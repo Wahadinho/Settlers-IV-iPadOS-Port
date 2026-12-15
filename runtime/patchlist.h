@@ -15,6 +15,7 @@ typedef enum {
     P_WHEEL_ZOOM,
     P_WHOLE_PANEL,
     P_MAP_UNDER_PANEL,
+    P_SHARP_SCALING,
     P_COUNT
 } PatchId;
 
@@ -59,8 +60,13 @@ static const PatchDef patch_defs[P_COUNT] = {
      * (patches/s4/panel.c) */
     [P_WHOLE_PANEL] = {"whole_panel", 1, PATCH_COMFORT},
     /* the map also under and below the side panel, which ends at line 1024; off, the strip
-     * below it stays black (patches/s4/uiscale.c) */
-    [P_MAP_UNDER_PANEL] = {"map_under_panel", 1, PATCH_COMFORT},
+     * below it stays black. Off by default: while the map scrolls, GfxEngine leaves a band
+     * below the panel smeared (patches/s4/uiscale.c) */
+    [P_MAP_UNDER_PANEL] = {"map_under_panel", 0, PATCH_COMFORT},
+    /* an enlarged blit (the GUI above 100 %, the minimap's picture) as sharp bilinear: every
+     * source pixel the same size, blended only along its edges; off, nearest neighbour
+     * (runtime/win32/ddraw.c) */
+    [P_SHARP_SCALING] = {"sharp_scaling", 1, PATCH_COMFORT},
 };
 
 /* The chosen size (0, the game's own mode) and how it is shown (patches/s4/display.c,

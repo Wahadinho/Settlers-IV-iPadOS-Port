@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "patchlist.h"
 #include "rt.h"
 
 /* from GfxEngine's own copies (dxguid) */
@@ -78,6 +79,15 @@ typedef struct {
     /* changed since the last upload, and what open locks may change (x0, y0, x1, y1);
      * GfxEngine loads single sprites into big cache pages */
     int dirty[4], locked[4];
+    /* sharp_scaling: its last enlarged copy (a part of it at a size) as RGBA8, the colour
+     * key as alpha, with its texture; big_dirty is what changed in it since, big_up what
+     * the texture lacks */
+    uint32_t *big;
+    GpuTex *big_gpu;
+    int big_src[4], big_w, big_h, big_dirty[4], big_up[4];
+    bool big_keyed;
+    uint16_t big_key;
+    int big_live;               /* blits in a row that found the whole part changed */
 } Surface;
 
 #define MAX_SURFACES 256
@@ -160,6 +170,8 @@ static uint32_t new_surface(int w, int h, uint32_t caps)
 static void free_surface(Surface *s)
 {
     gpu_tex_free(s->gpu);
+    gpu_tex_free(s->big_gpu);
+    free(s->big);
     heap_free(process_heap(), s->pixels);
     com_free(s->obj);
     s->used = false;
@@ -292,6 +304,7 @@ static void touch_rect(Surface *s, int x0, int y0, int x1, int y1)
 {
     s->version++;
     grow_rect(s->dirty, x0, y0, x1, y1, s->w, s->h);
+    grow_rect(s->big_dirty, x0, y0, x1, y1, s->w, s->h);
 }
 
 static void touch(Surface *s) { touch_rect(s, 0, 0, s->w, s->h); }
@@ -816,6 +829,184 @@ static inline uint16_t *pix(const Surface *s, int x, int y)
     return (uint16_t *)(MEM_PTR(s->pixels) + (uint32_t)y * s->pitch) + x;
 }
 
+/* Sharp bilinear along one axis, n_src pixels enlarged to n_dst: pixel i shows source pixel a[i],
+ * mixed with b[i] by w[i] / 256 where it covers the edge between them. Each source pixel thus
+ * becomes a block of equal size, whatever the fraction, instead of nearest's one or two rows. */
+static void sharp_axis(int n_src, int n_dst, int *a, int *b, int *w)
+{
+    for (int i = 0; i < n_dst; i++) {
+        /* the pixel's centre and how far it reaches over its source pixel's edges, in steps of
+         * 1 / (2 * n_dst) and 1 / (2 * n_src) of a source pixel */
+        int64_t centre = (int64_t)(2 * i + 1) * n_src;
+        int t = (int)(centre / (2 * n_dst)), rem = (int)(centre % (2 * n_dst));
+        int left = n_src - rem, right = rem - 2 * n_dst + n_src;
+        a[i] = b[i] = t;
+        w[i] = 0;
+        if (left > 0 && t > 0) {
+            b[i] = t - 1;
+            w[i] = (int)((int64_t)left * 256 / (2 * n_src));
+        } else if (right > 0 && t + 1 < n_src) {
+            b[i] = t + 1;
+            w[i] = (int)((int64_t)right * 256 / (2 * n_src));
+        }
+    }
+}
+
+/* a and b, RGBA8, mixed with b's share w / 256, two channels per multiplication */
+static inline uint32_t mix(uint32_t a, uint32_t b, int w)
+{
+    uint32_t v = (uint32_t)w, u = 256 - v;
+    uint32_t rb = ((a & 0xff00ffu) * u + (b & 0xff00ffu) * v) >> 8 & 0xff00ffu;
+    uint32_t ga = ((a >> 8 & 0xff00ffu) * u + (b >> 8 & 0xff00ffu) * v) & 0xff00ff00u;
+    return rb | ga;
+}
+
+/* the enlarged copy's pixels x0..x1, y0..y1 from the source part sx0, sy0 */
+static void sharp_fill(Surface *s, int sx0, int sy0, const int *xa, const int *xb, const int *xw, const int *ya,
+                       const int *yb, const int *yw, int x0, int y0, int x1, int y1)
+{
+    const uint32_t *rgb = lut(s, false, 0);
+    bool keyed = s->big_keyed;
+    uint16_t key = s->big_key;
+    for (int y = y0; y < y1; y++) {
+        const uint16_t *ra = pix(s, sx0, sy0 + ya[y]), *rb = pix(s, sx0, sy0 + yb[y]);
+        uint32_t *out = s->big + (size_t)y * s->big_w;
+        for (int x = x0; x < x1; x++) {
+            const uint16_t p[4] = {ra[xa[x]], ra[xb[x]], rb[xa[x]], rb[xb[x]]};
+            /* the common cases first: inside a source pixel, or an edge without the colour key
+             * (the minimap's picture changes whole every frame) */
+            if (!xw[x] && !yw[y]) {
+                out[x] = keyed && p[0] == key ? 0 : rgb[p[0]];
+                continue;
+            }
+            if (!keyed || (p[0] != key && p[1] != key && p[2] != key && p[3] != key)) {
+                out[x] = mix(mix(rgb[p[0]], rgb[p[1]], xw[x]), mix(rgb[p[2]], rgb[p[3]], xw[x]), yw[y]);
+                continue;
+            }
+            const uint32_t wt[4] = {(uint32_t)((256 - xw[x]) * (256 - yw[y])), (uint32_t)(xw[x] * (256 - yw[y])),
+                                    (uint32_t)((256 - xw[x]) * yw[y]), (uint32_t)(xw[x] * yw[y])};
+            uint32_t r = 0, g = 0, b = 0, cover = 0;
+            for (int k = 0; k < 4; k++) {
+                if (!wt[k] || (s->big_keyed && p[k] == s->big_key))
+                    continue;
+                uint32_t c = rgb[p[k]];
+                r += (c & 0xff) * wt[k], g += (c >> 8 & 0xff) * wt[k], b += (c >> 16 & 0xff) * wt[k];
+                cover += wt[k];
+            }
+            /* keyed pixels count as transparent: the rest decides the colour, its share the alpha */
+            out[x] = cover ? (r + cover / 2) / cover | ((g + cover / 2) / cover) << 8 |
+                                 ((b + cover / 2) / cover) << 16 | (cover * 255 + 32768) / 65536 << 24
+                           : 0;
+        }
+    }
+}
+
+/* the source part sx0..sx1, sy0..sy1 of s enlarged to dw x dh in s->big, computed again
+ * only where the source changed since; what changed is added to big_up */
+static void sharp_update(Surface *s, int sx0, int sy0, int sx1, int sy1, int dw, int dh, bool keyed, uint16_t key)
+{
+    int sw = sx1 - sx0, sh = sy1 - sy0;
+    int *t = malloc(sizeof(int) * 3 * (size_t)(dw + dh));
+    if (!t)
+        fatal("out of memory for an enlarged blit");
+    int *xa = t, *xb = xa + dw, *xw = xb + dw, *ya = xw + dw, *yb = ya + dh, *yw = yb + dh;
+    sharp_axis(sw, dw, xa, xb, xw);
+    sharp_axis(sh, dh, ya, yb, yw);
+    bool full = !s->big || s->big_w != dw || s->big_h != dh || s->big_src[0] != sx0 || s->big_src[1] != sy0 ||
+                s->big_src[2] != sx1 || s->big_src[3] != sy1 || s->big_keyed != keyed || (keyed && s->big_key != key);
+    int x0 = 0, y0 = 0, x1 = dw, y1 = dh;
+    if (full) {
+        free(s->big);
+        if (!(s->big = malloc((size_t)dw * dh * 4)))
+            fatal("out of memory for an enlarged blit");
+        if (s->big_gpu && (s->big_w != dw || s->big_h != dh)) {
+            gpu_tex_free(s->big_gpu);
+            s->big_gpu = NULL;
+        }
+        s->big_w = dw, s->big_h = dh, s->big_keyed = keyed, s->big_key = key;
+        s->big_src[0] = sx0, s->big_src[1] = sy0, s->big_src[2] = sx1, s->big_src[3] = sy1;
+    } else {
+        if (s->big_dirty[0] >= s->big_dirty[2]) {
+            free(t);
+            return;
+        }
+        /* the enlarged pixels that read a changed source pixel */
+        int c0 = s->big_dirty[0] - sx0, r0 = s->big_dirty[1] - sy0, c1 = s->big_dirty[2] - sx0, r1 = s->big_dirty[3] - sy0;
+        x0 = dw, x1 = 0, y0 = dh, y1 = 0;
+        for (int x = 0; x < dw; x++)
+            if ((xa[x] >= c0 && xa[x] < c1) || (xb[x] >= c0 && xb[x] < c1))
+                x0 = x < x0 ? x : x0, x1 = x + 1;
+        for (int y = 0; y < dh; y++)
+            if ((ya[y] >= r0 && ya[y] < r1) || (yb[y] >= r0 && yb[y] < r1))
+                y0 = y < y0 ? y : y0, y1 = y + 1;
+    }
+    s->big_dirty[0] = s->big_dirty[2] = 0;
+    if (x0 < x1 && y0 < y1) {
+        sharp_fill(s, sx0, sy0, xa, xb, xw, ya, yb, yw, x0, y0, x1, y1);
+        grow_rect(s->big_up, x0, y0, x1, y1, dw, dh);
+    }
+    free(t);
+}
+
+/* An enlargement of a whole-colour surface the CPU owns (the GUI at an interface size above
+ * 100 %, the minimap's picture) goes through sharp_update unless sharp_scaling is off */
+static bool sharp_blit(Surface *d, int dx0, int dy0, int dx1, int dy1, Surface *s, int sx0, int sy0, int sx1, int sy1,
+                       bool keyed, uint16_t key)
+{
+    int dw = dx1 - dx0, dh = dy1 - dy0, sw = sx1 - sx0, sh = sy1 - sy0;
+    uint8_t rgb565[32];
+    rgb565_format(rgb565);
+    if (d == s || s->gpu_owned || dw < sw || dh < sh || (dw == sw && dh == sh) || memcmp(s->pf + 4, rgb565 + 4, 28) ||
+        !patch_on(P_SHARP_SCALING))
+        return false;
+    /* a part drawn anew for every frame (the minimap's picture) would be computed whole each
+     * time: it stays nearest */
+    bool whole = s->big_dirty[0] <= sx0 && s->big_dirty[1] <= sy0 && s->big_dirty[2] >= sx1 && s->big_dirty[3] >= sy1 &&
+                 s->big_dirty[0] < s->big_dirty[2];
+    s->big_live = whole ? s->big_live + 1 : 0;
+    if (s->big_live > 2)
+        return false;
+    sharp_update(s, sx0, sy0, sx1, sy1, dw, dh, keyed, key);
+    if (d->gpu_owned) {
+        if (!s->big_gpu) {
+            s->big_gpu = gpu_tex_new(dw, dh);
+            s->big_up[0] = 0, s->big_up[1] = 0, s->big_up[2] = dw, s->big_up[3] = dh;
+        }
+        if (s->big_up[0] < s->big_up[2]) {
+            int x0 = s->big_up[0], y0 = s->big_up[1], w = s->big_up[2] - x0, h = s->big_up[3] - y0;
+            uint32_t *part = malloc((size_t)w * h * 4);
+            if (!part)
+                fatal("out of memory for a texture upload");
+            for (int y = 0; y < h; y++)
+                memcpy(part + (size_t)y * w, s->big + (size_t)(y0 + y) * dw + x0, (size_t)w * 4);
+            gpu_tex_upload(s->big_gpu, part, x0, y0, w, h);
+            free(part);
+            s->big_up[0] = s->big_up[2] = 0;
+        }
+        gpu_blit(d->gpu, dx0, dy0, dx1, dy1, s->big_gpu, 0, 0, dw, dh, keyed);
+        return true;
+    }
+    static uint16_t red[256], green[256], blue[256];
+    if (!red[255])
+        for (uint32_t i = 0; i < 256; i++) {
+            red[i] = (uint16_t)((i * 31 + 127) / 255 << 11);
+            green[i] = (uint16_t)((i * 63 + 127) / 255 << 5);
+            blue[i] = (uint16_t)((i * 31 + 127) / 255);
+        }
+    touch_rect(d, dx0, dy0, dx1, dy1);
+    for (int y = 0; y < dh; y++) {
+        const uint32_t *in = s->big + (size_t)y * dw;
+        uint16_t *out = pix(d, dx0, dy0 + y);
+        for (int x = 0; x < dw; x++) {
+            uint32_t c = in[x];
+            /* without blending the colour key stays a hard edge, at half cover */
+            if (c >> 24 >= 128)
+                out[x] = red[c & 0xff] | green[c >> 8 & 0xff] | blue[c >> 16 & 0xff];
+        }
+    }
+    return true;
+}
+
 /* copy src (sx0..sx1, sy0..sy1) to dst (dx0..dx1, dy0..dy1), stretching
  * by nearest neighbour; key: skip source pixels of that color */
 static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *s, int sx0, int sy0, int sx1,
@@ -829,6 +1020,8 @@ static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *
               "0x%08x",
               RD32(s->pf + 16), RD32(s->pf + 20), RD32(s->pf + 24), RD32(s->pf + 28), RD32(d->pf + 16),
               RD32(d->pf + 20), RD32(d->pf + 24), RD32(d->pf + 28), RD(ESP));
+    if (sharp_blit(d, dx0, dy0, dx1, dy1, (Surface *)s, sx0, sy0, sx1, sy1, keyed, key))
+        return;
     if (s->gpu_owned) {
         /* GfxEngine draws its scene into a surface and blits that to the back
          * buffer: the back buffer follows it onto the card */
@@ -1078,6 +1271,8 @@ static void own_on_cpu(Surface *s)
     free(px);
     s->gpu_owned = false;
     s->gpu_version = s->version;
+    /* its enlarged copy reads the pixels again */
+    s->big_dirty[0] = 0, s->big_dirty[1] = 0, s->big_dirty[2] = s->w, s->big_dirty[3] = s->h;
     s->gpu_keyed = false;
     s->dirty[0] = s->dirty[2] = 0;
     TRACE("surface %d back from the graphics card", (int)(s - surfaces));

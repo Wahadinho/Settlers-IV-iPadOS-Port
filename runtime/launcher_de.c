@@ -100,6 +100,10 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_MAP_UNDER_PANEL_HINT] = "Die Karte geht unter der Seitenleiste und unter "
         "ihrem letzten Kasten weiter. Im Original bleibt der Streifen unter der Leiste "
         "schwarz.",
+    [T_PATCH_SHARP_SCALING] = "Gleichmäßig vergrößerte Oberfläche",
+    [T_PATCH_SHARP_SCALING_HINT] = "Ist die Oberfläche größer als 100 %, wird jedes Pixel "
+        "gleich groß, weich nur dort, wo zwei Pixel aneinanderstoßen. Aus verdoppeln sich manche "
+        "Zeilen und Spalten und andere nicht.",
     [T_TOOLS_TEXT] = "Spielordner, Übersetzung und die Ordner von ReSettlered IV.",
     [T_CHANGE_FOLDER] = "Anderen Spielordner wählen…",
     [T_UNPACK_INSTALLER] = "GOG-Installer entpacken…",

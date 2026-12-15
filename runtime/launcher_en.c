@@ -98,6 +98,10 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_MAP_UNDER_PANEL] = "Map below the side panel",
     [T_PATCH_MAP_UNDER_PANEL_HINT] = "The map goes on under the side panel and below "
         "its last box. The original leaves the strip below the panel black.",
+    [T_PATCH_SHARP_SCALING] = "Even interface size",
+    [T_PATCH_SHARP_SCALING_HINT] = "Above 100 %, every pixel of the interface grows by the "
+        "same amount, softened only where two pixels meet. Off, some rows and columns "
+        "are doubled and others are not.",
     [T_TOOLS_TEXT] = "The game folder, the translation and ReSettlered IV's folders.",
     [T_CHANGE_FOLDER] = "Choose another game folder…",
     [T_UNPACK_INSTALLER] = "Unpack a GOG installer…",

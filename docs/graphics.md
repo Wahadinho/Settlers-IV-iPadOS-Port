@@ -30,8 +30,9 @@ without them the game breaks on a modern screen.
 - The side panel opens only the boxes that fit whole, at any height and
   interface size, as the original does at 800x600 and 1024x768
   (`whole_panel`). The rest of the GUI keeps the chosen size.
-- The map goes on under the side panel and below its last box, as in the
-  History Edition (`map_under_panel`). Off, the strip below line 1024
+- The map can go on under the side panel and below its last box, as in
+  the History Edition (`map_under_panel`, off by default until scrolling
+  no longer smears below the panel). Off, the strip below line 1024
   stays black as in the original.
 - The in-game GUI can be drawn larger, 100 to 200 %, while the map stays
   at the screen's size. One scale for panel, windows and text, set in
@@ -181,6 +182,20 @@ The scale in force is the setting, capped so that the smaller screen is at
 least 800x600, the game's smallest layout: 180 % at 1920x1080, 128 % at
 1024x768, 100 % in the menus. 200 % needs 1600x1200.
 
+GfxEngine enlarges each GUI surface with one stretched `Blt` (the panel's
+boxes, the minimap's picture, windows). With `sharp_scaling` on,
+`runtime/win32/ddraw.c` draws such a `Blt` as sharp bilinear: every
+source pixel becomes a block of the same size (1.5 by 1.5 at 150 %), and
+only a screen pixel over the edge between two blocks mixes them by the
+share it covers. Nearest would make some rows and columns one pixel and
+others two. The colour key counts as transparent; its share becomes
+alpha on the card and a hard edge at half cover in software. The result
+is kept per surface and computed again only where the surface changed;
+on the card only that part is uploaded. A surface found changed whole on
+three blits in a row (the minimap's picture, drawn anew every frame)
+stays nearest until it holds still, since computing it whole for every
+frame cost about 7 % of the frame rate.
+
 ### The side panel at any height
 
 The side panel is a column of dialogs at the left edge, in the Romans'
@@ -220,7 +235,9 @@ lines (`f_00561430`, `docs/game-notes.md`), so any height between 600,
 | `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 is the monitor's own mode (1024x768 headless) |
 | `settings.ini` | `display_mode` | 0 fullscreen, 1 borderless, 2 window; unset, the window as before |
 | `settings.ini` | `ui_scale` | the in-game GUI in percent; unset, 100 |
-| `settings.ini` | `whole_panel`, `map_under_panel` | 1 (unset): only whole boxes, the map under the panel; 0: as in the original |
+| `settings.ini` | `sharp_scaling` | 1 (unset): enlarged GUI as sharp bilinear; 0: nearest |
+| `settings.ini` | `whole_panel` | 1 (unset): only whole boxes; 0: as in the original |
+| `settings.ini` | `map_under_panel` | 1: the map under the panel; 0 (unset): as in the original |
 | `Config/GameSettings.cfg` | `Screenmode` | 3 in a new folder and after Apply |
 
 ## Testing

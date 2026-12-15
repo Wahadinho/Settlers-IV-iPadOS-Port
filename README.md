@@ -60,12 +60,13 @@
 - The game's graphics panel offers every size your monitor has, as
   fullscreen, borderless window or window, and changes it during a game.
   Without a choice a game starts at the monitor's own resolution.
-- The side panel shows only the boxes that fit on the screen whole, and
-  the map goes on below it. Both can be switched off on the Patches page.
+- The side panel shows only the boxes that fit on the screen whole. On
+  the Patches page the map can also go on below the panel.
 - The interface in a game (side panel, windows, tutorial text) can be
   drawn at up to 200 % while the map keeps your resolution. **Interface
   size** is in the launcher's **Settings** and in the game's **ReSettlered
-  IV** menu. The resolution caps it: 1080 lines take up to 180 %, and at
+  IV** menu. Every pixel of the interface grows by the same amount. The
+  resolution caps it: 1080 lines take up to 180 %, and at
   800x600 it stays at 100 %.
 
 ### Language
