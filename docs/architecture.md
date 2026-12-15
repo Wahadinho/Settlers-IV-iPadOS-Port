@@ -423,7 +423,8 @@ everything written; a file the game opens for writing is copied into the
 user folder first. Without `--user-dir` a windowed run uses the system's
 per-user data folder (`SDL_GetPrefPath`: `%APPDATA%\ReSettlered4`,
 `~/.local/share/ReSettlered4`, `~/Library/Application
-Support/ReSettlered4`); a headless run without it has no user folder, and
+Support/ReSettlered4`; on Android the folder chosen in the launcher,
+[android.md](android.md#data-folder)); a headless run without it has no user folder, and
 every write fails with a log line. Names match case-insensitively on every host. Paths
 outside the root do not exist. The runtime never writes to the game
 folder.

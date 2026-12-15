@@ -32,10 +32,10 @@ resettlered4.log attached. ReSettlered IV is free software under the GNU GPL
 Deutsch
 -------
 
-Mit ReSettlered IV spielen Sie Die Siedler IV Gold Edition als natives
-Programm. Das Spiel ist nicht enthalten: Sie brauchen Ihre eigene Kopie,
+Mit ReSettlered IV spielst du Die Siedler IV Gold Edition als natives
+Programm. Das Spiel ist nicht enthalten: Du brauchst deine eigene Kopie,
 die Gold Edition von GOG. Beim ersten Start fragt ReSettlered IV nach dem
-Ordner, in dem Ihre Kopie installiert ist, oder nach dem Offline-Installer
+Ordner, in dem deine Kopie installiert ist, oder nach dem Offline-Installer
 von GOG, den es selbst entpackt, und übersetzt das Spiel für diesen
 Rechner; ein installiertes Spiel bleibt, wo es ist, und wird nur gelesen.
 

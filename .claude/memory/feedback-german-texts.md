@@ -6,7 +6,9 @@ metadata:
 ---
 
 Every new launcher text gets its German version in `runtime/launcher_de.c`
-in the same change, in the file's "Sie" form, and the German page is
+in the same change, addressing the player with "du" (the owner switched
+from "Sie" on 2026-12-15; installer.iss and packaging/README.txt too,
+Italian stays with "Lei"), and the German page is
 looked at in a screenshot (German runs longer and must fit the scroll).
 
 **Why:** this project has no Crowdin; the global "edit only the English

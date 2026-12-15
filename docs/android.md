@@ -30,8 +30,44 @@ Reopen it to return to the launcher or apply settings that need a restart.
   the new copy during translation before replacing `game/`. It can
   restore `game.previous/` if the swap was interrupted.
 - The original files stay untouched. Allow space for both the temporary
-  copy and the [data folder](../README.md#where-your-saves-logs-and-settings-are).
-  Clearing app data removes your saves too.
+  copy and the game copy in private storage. Clearing app data removes
+  the game copy and its translation, not the data folder.
+
+## Data folder
+
+Saves, settings, the game's own files (`Save/`, `Config/`, `Log/`,
+`GFX/`, `Logo/`) and the log go into a folder the player chooses at the
+first start, so a file manager or a computer over USB reaches them
+([what is where](../README.md#where-your-saves-logs-and-settings-are)).
+The game copy, its translation and the compiler's headers (`game/`,
+`gen/`, `tcc/`) stay in private storage: shared storage is mounted
+without execute rights, and any app with file access could change code
+there.
+
+| On the page | What happens |
+|---|---|
+| **Use this folder** | takes the folder shown, `Documents/ReSettlered4` unless one was chosen before |
+| **Other folder…** | Android's folder picker; a folder on the device's own storage |
+| **Keep in the app…** | a warning (no file manager reaches the data, uninstalling deletes it), then everything stays in private storage |
+| **Tools**, **Change data folder…** | opens the same page later |
+
+- Writing to the folder with plain paths needs **All files access**
+  (`MANAGE_EXTERNAL_STORAGE`), on Android 10 the storage permission
+  with `requestLegacyExternalStorage`. The launcher opens Android's page
+  for it; kept in the app, nothing is asked.
+- A folder is taken if it is empty or holds `resettlered4.log` or
+  `settings.ini` from an earlier use, so a reinstalled app finds its data
+  again in the same folder.
+- Choosing moves what the old place holds into the new one: private
+  storage at the first start, the previous folder later. A file the new
+  folder has already stays, and so does its old copy. The running log
+  moves along, an emptied old folder is removed.
+- The choice is kept in `data-folder.txt` in private storage. When the
+  folder can no longer be written (access withdrawn, card removed), the
+  launcher shows the page again and the folder's files stay where they
+  are.
+- The launcher never takes the game folder from `settings.ini` on
+  Android, since that file may be in shared storage.
 
 ## On-device compilation
 

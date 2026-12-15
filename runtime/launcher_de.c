@@ -8,18 +8,43 @@ static const char *const texts[T_COUNT] = {
     [T_NEXT] = "Weiter",
     [T_OK] = "OK",
     [T_ERROR] = "Fehler",
-    [T_ANDROID_GAME] = "Sie benötigen die GOG-Version von Die Siedler IV Gold.",
-    [T_ANDROID_SOURCE] = "Wählen Sie den Offline-Installer von GOG (.exe) oder den Spielordner mit dem "
-        "Unterordner Exe. ReSettlered IV kopiert das Spiel in den App-Speicher. Dort "
-        "liegen auch Ihre Spielstände.",
+    [T_ANDROID_GAME] = "Du brauchst die GOG-Version von Die Siedler IV Gold.",
+    [T_ANDROID_SOURCE] = "Wähle den Offline-Installer von GOG (.exe) oder den Spielordner mit dem "
+        "Unterordner Exe. ReSettlered IV kopiert das Spiel in den App-Speicher.",
+    [T_DATA_TITLE] = "Datenordner",
+    [T_DATA_TEXT] = "Spielstände, Einstellungen und Log liegen in einem Ordner, den du mit einem Dateimanager "
+        "oder per USB vom Computer öffnen kannst. Dafür fragt Android einmal nach dem Zugriff auf alle "
+        "Dateien. Das Spiel und seine Übersetzung bleiben im App-Speicher.",
+    [T_DATA_MOVE] = "Was ReSettlered IV bisher gespeichert hat, wird dorthin verschoben.",
+    [T_DATA_AT] = "Datenordner: %s",
+    [T_DATA_LOST] = "ReSettlered IV kann nicht mehr in %s schreiben. Erlaube den Zugriff erneut oder "
+        "wähle einen anderen Ordner.",
+    [T_DATA_USE] = "Diesen Ordner nehmen",
+    [T_DATA_PICK] = "Anderer Ordner…",
+    [T_DATA_CHANGE] = "Datenordner wechseln…",
+    [T_DATA_MOVING] = "Deine Daten werden verschoben…",
+    [T_DATA_ACCESS] = "Ohne Zugriff auf alle Dateien kann ReSettlered IV nicht außerhalb des App-Speichers "
+        "schreiben. Du kannst die Daten stattdessen in der App behalten.",
+    [T_DATA_OCCUPIED] = "Dieser Ordner enthält andere Dateien. Wähle einen leeren Ordner oder einen, den "
+        "ReSettlered IV schon genutzt hat.",
+    [T_DATA_REMOTE] = "Wähle einen Ordner im Speicher dieses Geräts.",
+    [T_DATA_FAILED] = "Die Daten konnten nicht verschoben werden. Prüfe den freien Speicher und den "
+        "Zugriff auf den Ordner.",
+    [T_DATA_APP] = "In der App behalten…",
+    [T_DATA_APP_WARN] = "Spielstände, Einstellungen und Log bleiben dann in der App. Kein Dateimanager und kein "
+        "Computer per USB kommt an sie heran: Du kannst deine Spielstände nicht sichern und das Log keinem "
+        "Fehlerbericht anhängen. Deinstallieren oder App-Daten löschen entfernt sie. Einen Datenordner kannst "
+        "du später unter Werkzeuge wählen.",
+    [T_DATA_APP_USE] = "In der App behalten",
+    [T_DATA_IN_APP] = "Datenordner: in der App, für Dateimanager nicht erreichbar.",
     [T_ANDROID_INVALID] = "Im gewählten Ordner fehlt Exe/S4_Main.exe.",
     [T_COPYING] = "Spieldateien werden kopiert…",
     [T_WELCOME_TITLE] = "Willkommen",
-    [T_WELCOME_TEXT] = "Mit ReSettlered IV spielen Sie Die Siedler IV Gold als natives "
-        "Programm auf diesem Rechner. Das Spiel ist nicht enthalten. Sie brauchen Ihre "
+    [T_WELCOME_TEXT] = "Mit ReSettlered IV spielst du Die Siedler IV Gold als natives "
+        "Programm auf diesem Rechner. Das Spiel ist nicht enthalten. Du brauchst deine "
         "eigene Kopie, die Gold-Fassung von GOG.",
-    [T_WELCOME_FOLDER] = "Wählen Sie den Ordner, in dem Die Siedler IV installiert ist "
-        "(mit dem Ordner Exe darin); er wird nur gelesen. Oder wählen Sie den "
+    [T_WELCOME_FOLDER] = "Wähle den Ordner, in dem Die Siedler IV installiert ist "
+        "(mit dem Ordner Exe darin); er wird nur gelesen. Oder wähle den "
         "Offline-Installer von GOG: ReSettlered IV entpackt das Spiel daraus in seinen "
         "Datenordner, ganz ohne Windows. Spielstände und Einstellungen kommen ebenfalls "
         "dorthin.",
@@ -27,8 +52,8 @@ static const char *const texts[T_COUNT] = {
     [T_NO_GAME] = "In %s ist kein Die Siedler IV: Exe/S4_Main.exe fehlt.",
     [T_CHOOSE_INSTALLER] = "GOG-Installer…",
     [T_INSTALLER_FILES] = "Offline-Installer von GOG (.exe)",
-    [T_FOUND_GAME] = "%s hat Die Siedler IV in %s installiert. Nehmen Sie diese Kopie, "
-        "oder wählen Sie einen anderen Spielordner oder den Offline-Installer von GOG.",
+    [T_FOUND_GAME] = "%s hat Die Siedler IV in %s installiert. Nimm diese Kopie, "
+        "oder wähle einen anderen Spielordner oder den Offline-Installer von GOG.",
     [T_USE_FOUND] = "Diese Kopie nehmen",
     [T_UNPACK_TITLE] = "Das Spiel wird entpackt",
     [T_UNPACK_TEXT] = "ReSettlered IV holt die Spieldateien aus dem Installer von GOG und "
@@ -138,7 +163,7 @@ static const char *const texts[T_COUNT] = {
     [T_UPDATE_CHECK_FAILED] = "GitHub war nicht erreichbar, die Suche nach Updates ist fehlgeschlagen. "
         "Einzelheiten stehen im Log.",
     [T_UPDATE_SELF_BUILT] = "Diese Kopie ist selbst gebaut und aktualisiert sich nicht. Die neue Version "
-        "holen Sie mit git pull und make tcc.",
+        "holst du mit git pull und make tcc.",
     [T_DOWNGRADE_TITLE] = "Ältere Version",
     [T_DOWNGRADE_TEXT] = "Diese Version ist älter als die zuletzt gestartete (Stand %s, diese hier %s). "
         "Das ist kein Problem: Spielstände, Einstellungen und das Spiel bleiben, wie sie sind. Patches, "

@@ -1,9 +1,11 @@
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <jni.h>
 #include <spawn.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <SDL3/SDL.h>
@@ -56,6 +58,270 @@ JNIEXPORT void JNICALL Java_io_github_fthomys_resettlered4_ResettleredActivity_s
         (*env)->ReleaseStringUTFChars(env, path, p);
     if (e)
         (*env)->ReleaseStringUTFChars(env, error, e);
+}
+
+static bool call_bool(const char *name)
+{
+    JNIEnv *env = SDL_GetAndroidJNIEnv();
+    jobject activity = SDL_GetAndroidActivity();
+    jclass cls = (*env)->GetObjectClass(env, activity);
+    jboolean r = (*env)->CallBooleanMethod(env, activity, (*env)->GetMethodID(env, cls, name, "()Z"));
+    (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+    return r;
+}
+
+static void call_void(const char *name)
+{
+    JNIEnv *env = SDL_GetAndroidJNIEnv();
+    jobject activity = SDL_GetAndroidActivity();
+    jclass cls = (*env)->GetObjectClass(env, activity);
+    (*env)->CallVoidMethod(env, activity, (*env)->GetMethodID(env, cls, name, "()V"));
+    (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+}
+
+bool android_data_access(void) { return call_bool("hasAccess"); }
+void android_ask_access(void) { call_void("askAccess"); }
+void android_pick_data(void) { call_void("pickDataFolder"); }
+
+void android_default_data_folder(char *out, size_t n)
+{
+    JNIEnv *env = SDL_GetAndroidJNIEnv();
+    jobject activity = SDL_GetAndroidActivity();
+    jclass cls = (*env)->GetObjectClass(env, activity);
+    jstring dir = (*env)->CallObjectMethod(env, activity,
+                                           (*env)->GetMethodID(env, cls, "defaultDataFolder", "()Ljava/lang/String;"));
+    const char *s = dir ? (*env)->GetStringUTFChars(env, dir, NULL) : NULL;
+    snprintf(out, n, "%s", s ? s : "");
+    if (s)
+        (*env)->ReleaseStringUTFChars(env, dir, s);
+    if (dir)
+        (*env)->DeleteLocalRef(env, dir);
+    (*env)->DeleteLocalRef(env, cls);
+    (*env)->DeleteLocalRef(env, activity);
+}
+
+JNIEXPORT void JNICALL Java_io_github_fthomys_resettlered4_ResettleredActivity_dataPicked(
+    JNIEnv *env, jclass cls, jstring path, jstring error)
+{
+    const char *p = path ? (*env)->GetStringUTFChars(env, path, NULL) : NULL;
+    const char *e = error ? (*env)->GetStringUTFChars(env, error, NULL) : NULL;
+    android_data_picked(p, e);
+    if (p)
+        (*env)->ReleaseStringUTFChars(env, path, p);
+    if (e)
+        (*env)->ReleaseStringUTFChars(env, error, e);
+}
+
+JNIEXPORT void JNICALL Java_io_github_fthomys_resettlered4_ResettleredActivity_accessDone(
+    JNIEnv *env, jclass cls, jboolean granted)
+{
+    android_access_done(granted);
+}
+
+static void pointer_file(char *out, size_t n)
+{
+    snprintf(out, n, "%s/data-folder.txt", SDL_GetAndroidInternalStoragePath());
+}
+
+bool android_data_folder(char *dir, size_t n)
+{
+    char file[1100];
+    pointer_file(file, sizeof file);
+    dir[0] = 0;
+    FILE *f = fopen(file, "r");
+    if (!f)
+        return false;
+    if (!fgets(dir, (int)n, f))
+        dir[0] = 0;
+    fclose(f);
+    dir[strcspn(dir, "\r\n")] = 0;
+    /* the player may keep everything in app storage, which needs no access */
+    if (!strcmp(dir, SDL_GetAndroidInternalStoragePath()))
+        return true;
+    return dir[0] && android_data_access() && SDL_CreateDirectory(dir) && !access(dir, W_OK);
+}
+
+bool android_keep_data_folder(const char *dir)
+{
+    char file[1100], tmp[1200];
+    pointer_file(file, sizeof file);
+    snprintf(tmp, sizeof tmp, "%s.new", file);
+    FILE *f = fopen(tmp, "w");
+    bool ok = f && fprintf(f, "%s\n", dir) > 0;
+    if (f && fclose(f))
+        ok = false;
+    return ok && !rename(tmp, file);
+}
+
+/* Stay in app storage: the game and its translation run from there, the
+ * compiler's headers go into the translation, and main.c moves the log. */
+static const char *const app_only[] = {"game", "game.new", "game.previous", "gen", "tcc", "files.txt",
+                                       "version.txt", "data-folder.txt", "data-folder.txt.new",
+                                       "resettlered4.lock", "resettlered4.log", "resettlered4-previous.log"};
+
+static bool app_only_name(const char *name)
+{
+    for (size_t i = 0; i < sizeof app_only / sizeof *app_only; i++)
+        if (!strcmp(name, app_only[i]))
+            return true;
+    return false;
+}
+
+static int count_files(const char *path)
+{
+    struct stat st;
+    if (lstat(path, &st))
+        return 0;
+    if (!S_ISDIR(st.st_mode))
+        return 1;
+    int n = 0;
+    DIR *d = opendir(path);
+    if (!d)
+        return 0;
+    for (struct dirent *e; (e = readdir(d));) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
+            continue;
+        char sub[2048];
+        snprintf(sub, sizeof sub, "%s/%s", path, e->d_name);
+        n += count_files(sub);
+    }
+    closedir(d);
+    return n;
+}
+
+/* Saves keep their time, which the game's load list shows. */
+static bool copy_file(const char *from, const char *to, const struct stat *st)
+{
+    char tmp[2100];
+    snprintf(tmp, sizeof tmp, "%s.new", to);
+    if (!SDL_CopyFile(from, tmp)) {
+        remove(tmp);
+        return false;
+    }
+    struct timespec times[2] = {st->st_atim, st->st_mtim};
+    utimensat(AT_FDCWD, tmp, times, 0);
+    if (rename(tmp, to)) {
+        remove(tmp);
+        return false;
+    }
+    return true;
+}
+
+/* What the new folder holds already stays, and so does its namesake here. */
+static bool move_entry(const char *from, const char *to, SDL_AtomicInt *done, char *error, size_t n)
+{
+    struct stat st, there;
+    if (lstat(from, &st)) {
+        snprintf(error, n, "%s: %s", from, strerror(errno));
+        return false;
+    }
+    bool exists = !lstat(to, &there);
+    if (!S_ISDIR(st.st_mode)) {
+        if (exists)
+            rt_log("data folder: %s is there already, %s stays", to, from);
+        else if (rename(from, to) && !(copy_file(from, to, &st) && !unlink(from))) {
+            snprintf(error, n, "%s: %s", to, strerror(errno));
+            return false;
+        }
+        SDL_AddAtomicInt(done, 1);
+        return true;
+    }
+    if (!exists && !rename(from, to)) {
+        SDL_AddAtomicInt(done, count_files(to));
+        return true;
+    }
+    if (exists && !S_ISDIR(there.st_mode)) {
+        rt_log("data folder: %s is a file, %s stays", to, from);
+        SDL_AddAtomicInt(done, count_files(from));
+        return true;
+    }
+    if (!exists && mkdir(to, 0777) && errno != EEXIST) {
+        snprintf(error, n, "%s: %s", to, strerror(errno));
+        return false;
+    }
+    DIR *d = opendir(from);
+    if (!d) {
+        snprintf(error, n, "%s: %s", from, strerror(errno));
+        return false;
+    }
+    bool ok = true;
+    for (struct dirent *e; ok && (e = readdir(d));) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
+            continue;
+        char a[2048], b[2048];
+        snprintf(a, sizeof a, "%s/%s", from, e->d_name);
+        snprintf(b, sizeof b, "%s/%s", to, e->d_name);
+        ok = move_entry(a, b, done, error, n);
+    }
+    closedir(d);
+    rmdir(from);
+    return ok;
+}
+
+bool android_holds_data(const char *dir)
+{
+    DIR *d = opendir(dir);
+    bool found = false;
+    for (struct dirent *e; d && !found && (e = readdir(d));)
+        found = strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && !app_only_name(e->d_name);
+    if (d)
+        closedir(d);
+    return found;
+}
+
+/* empty, or a data folder of ours: never mix the player's files into it */
+bool android_folder_free(const char *dir)
+{
+    DIR *d = opendir(dir);
+    if (!d)
+        return false;
+    bool ours = false, other = false;
+    for (struct dirent *e; (e = readdir(d));) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
+            continue;
+        if (!strcmp(e->d_name, "resettlered4.log") || !strcmp(e->d_name, "settings.ini"))
+            ours = true;
+        else
+            other = true;
+    }
+    closedir(d);
+    return ours || !other;
+}
+
+bool android_move_data(const char *from, const char *to, SDL_AtomicInt *done, SDL_AtomicInt *total, char *error,
+                       size_t n)
+{
+    if (!SDL_CreateDirectory(to)) {
+        snprintf(error, n, "%s: %s", to, SDL_GetError());
+        return false;
+    }
+    char names[256][256];
+    int count = 0, files = 0;
+    DIR *d = opendir(from);
+    if (!d) {
+        snprintf(error, n, "%s: %s", from, strerror(errno));
+        return false;
+    }
+    for (struct dirent *e; (e = readdir(d)) && count < 256;) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || app_only_name(e->d_name))
+            continue;
+        snprintf(names[count], sizeof names[count], "%s", e->d_name);
+        char sub[2048];
+        snprintf(sub, sizeof sub, "%s/%s", from, names[count++]);
+        files += count_files(sub);
+    }
+    closedir(d);
+    SDL_SetAtomicInt(total, files);
+    for (int i = 0; i < count; i++) {
+        char a[2048], b[2048];
+        snprintf(a, sizeof a, "%s/%s", from, names[i]);
+        snprintf(b, sizeof b, "%s/%s", to, names[i]);
+        if (!move_entry(a, b, done, error, n))
+            return false;
+    }
+    return true;
 }
 
 bool android_fetch(const char *url, const char *dest, const char *accept, char *error, size_t n)

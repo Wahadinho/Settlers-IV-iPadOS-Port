@@ -47,5 +47,7 @@ the [managed data folder](docs/launcher.md#recomplauncher).
 
 On Android the system picker grants access to the installer or folder
 you select. The app copies the [game files](docs/android.md#import-and-storage)
-to private storage. It requests no general storage access and disables
-Android cloud backup.
+to private storage. It asks for access to all files so it can write
+saves, settings and logs to the [data folder](docs/android.md#data-folder)
+you choose; it reads and writes nowhere else in shared storage. Kept in
+the app, the data needs no such access. Android cloud backup is off.

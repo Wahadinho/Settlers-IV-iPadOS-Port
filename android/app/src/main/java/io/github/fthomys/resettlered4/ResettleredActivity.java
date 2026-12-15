@@ -1,12 +1,17 @@
 package io.github.fthomys.resettlered4;
 
+import android.Manifest;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
+import android.provider.Settings;
 import android.util.Log;
 
 import java.io.BufferedReader;
@@ -23,7 +28,8 @@ import org.libsdl.app.SDLActivity;
 
 public class ResettleredActivity extends SDLActivity {
     private static final String TAG = "ReSettlered4";
-    private static final int FOLDER = 4100, INSTALLER = 4101;
+    private static final int FOLDER = 4100, INSTALLER = 4101, DATA = 4102, ACCESS = 4103;
+    private static final String STORAGE = "com.android.externalstorage.documents";
 
     // Release activities must never accept paths to code from another app.
     @Override
@@ -67,6 +73,75 @@ public class ResettleredActivity extends SDLActivity {
     }
 
     private static native void selected(String path, String error);
+    private static native void dataPicked(String path, String error);
+    private static native void accessDone(boolean granted);
+
+    // The data folder is in shared storage so players can open it; native code
+    // needs plain paths there, which only all files access gives.
+    public boolean hasAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+            return Environment.isExternalStorageManager();
+        return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public void askAccess() {
+        runOnUiThread(() -> {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, ACCESS);
+                return;
+            }
+            try {
+                startActivityForResult(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName())), ACCESS);
+            } catch (Exception e) {
+                try {
+                    startActivityForResult(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), ACCESS);
+                } catch (Exception f) {
+                    accessDone(false);
+                }
+            }
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == ACCESS)
+            accessDone(hasAccess());
+        else
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    public String defaultDataFolder() {
+        return new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+            "ReSettlered4").getPath();
+    }
+
+    public void pickDataFolder() {
+        runOnUiThread(() -> {
+            try {
+                startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(
+                    DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(STORAGE, "primary:Documents")),
+                    DATA);
+            } catch (Exception e) {
+                dataPicked(null, e.toString());
+            }
+        });
+    }
+
+    // The picker answers with a document tree; on the device's own volumes its id is the path.
+    private static String treePath(Uri tree) {
+        if (!STORAGE.equals(tree.getAuthority()))
+            return null;
+        String id = DocumentsContract.getTreeDocumentId(tree);
+        int colon = id.indexOf(':');
+        if (colon < 0)
+            return null;
+        String volume = id.substring(0, colon), path = id.substring(colon + 1);
+        File base = volume.equals("primary") ? Environment.getExternalStorageDirectory()
+            : volume.equals("home") ? Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS)
+            : new File("/storage", volume);
+        return path.isEmpty() ? base.getPath() : new File(base, path).getPath();
+    }
 
     private File destination;
 
@@ -87,6 +162,16 @@ public class ResettleredActivity extends SDLActivity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == ACCESS) {
+            accessDone(hasAccess());
+            return;
+        }
+        if (requestCode == DATA) {
+            Uri tree = resultCode == RESULT_OK && data != null ? data.getData() : null;
+            String path = tree != null ? treePath(tree) : null;
+            dataPicked(path, tree != null && path == null ? "remote" : null);
+            return;
+        }
         if (requestCode != FOLDER && requestCode != INSTALLER) {
             super.onActivityResult(requestCode, resultCode, data);
             return;

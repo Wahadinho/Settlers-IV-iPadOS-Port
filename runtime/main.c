@@ -6,6 +6,7 @@
 #include <SDL3/SDL.h>
 #ifdef __ANDROID__
 #include <android/log.h>
+#include <sys/stat.h>
 #include "android.h"
 #else
 #define SDL_MAIN_HANDLED
@@ -147,6 +148,40 @@ static void open_log(const char *path)
         fatal("cannot write the log %s", path);
 }
 
+#ifdef __ANDROID__
+/* The data folder moved: this run's log goes on in the new one. A log the
+ * folder kept from an earlier run becomes its previous log. */
+bool android_move_log(const char *dir)
+{
+    char log[1200], prev[1200], old_prev[1200];
+    snprintf(log, sizeof log, "%s/resettlered4.log", dir);
+    snprintf(prev, sizeof prev, "%s/resettlered4-previous.log", dir);
+    const char *slash = strrchr(log_name, '/');
+    struct stat now, there;
+    if (!log_file || !slash ||
+        (!stat(log_name, &now) && !stat(log, &there) && now.st_dev == there.st_dev && now.st_ino == there.st_ino))
+        return true;
+    snprintf(old_prev, sizeof old_prev, "%.*s/resettlered4-previous.log", (int)(slash - log_name), log_name);
+    fflush(log_file);
+    if (SDL_GetPathInfo(log, NULL)) {
+        SDL_RemovePath(prev);
+        SDL_RenamePath(log, prev);
+    } else if (SDL_GetPathInfo(old_prev, NULL)) {
+        SDL_CopyFile(old_prev, prev);
+    }
+    FILE *f = SDL_CopyFile(log_name, log) ? fopen(log, "a") : NULL;
+    if (!f)
+        return false;
+    FILE *old = log_file;
+    log_file = f;
+    fclose(old);
+    remove(log_name);
+    remove(old_prev);
+    snprintf(log_name, sizeof log_name, "%s", log);
+    return true;
+}
+#endif
+
 void rt_restart(void)
 {
     rt_log("restarting");
@@ -247,6 +282,12 @@ static int run(int argc, char **argv)
     const char *data = SDL_getenv("RECOMPLAUNCHER_DATA");
     if (!opt.user_dir && data && *data)
         opt.user_dir = data;
+#ifdef __ANDROID__
+    /* without the folder the player chose, the launcher asks for one (docs/android.md) */
+    static char data_folder[1100];
+    if (!opt.user_dir && !opt.headless && android_data_folder(data_folder, sizeof data_folder))
+        opt.user_dir = data_folder;
+#endif
     if (!opt.user_dir && !opt.headless)
         opt.user_dir = video_pref_path();
     /* the folder comes first: the log, the translation and the lock live in it */

@@ -63,13 +63,13 @@ Name: "de"; MessagesFile: "compiler:Languages\German.isl"
 
 [Messages]
 en.WelcomeLabel2=This will install [name/ver] on your computer.%n%nWith ReSettlered IV you play The Settlers IV Gold Edition as a native program. The game is not included: you need your own copy, the Gold Edition from GOG. The first start asks for the folder the game is installed in.
-de.WelcomeLabel2=Dieser Assistent installiert [name/ver] auf Ihrem Computer.%n%nMit ReSettlered IV spielen Sie Die Siedler IV Gold Edition als natives Programm. Das Spiel ist nicht enthalten: Sie brauchen Ihre eigene Kopie, die Gold Edition von GOG. Beim ersten Start fragt ReSettlered IV nach dem Ordner, in dem das Spiel installiert ist.
+de.WelcomeLabel2=Dieser Assistent installiert [name/ver] auf deinem Computer.%n%nMit ReSettlered IV spielst du Die Siedler IV Gold Edition als natives Programm. Das Spiel ist nicht enthalten: Du brauchst deine eigene Kopie, die Gold Edition von GOG. Beim ersten Start fragt ReSettlered IV nach dem Ordner, in dem das Spiel installiert ist.
 en.FinishedLabel=ReSettlered IV is installed. Start it from the Start menu or the desktop.
-de.FinishedLabel=ReSettlered IV ist installiert. Sie starten es über das Startmenü oder den Desktop.
+de.FinishedLabel=ReSettlered IV ist installiert. Du startest es über das Startmenü oder den Desktop.
 
 [CustomMessages]
 en.DeleteData=Also delete ReSettlered IV's data folder?%n%n%1%n%nIt holds your saved games, the settings and the translated game. Keep it to play on after installing ReSettlered IV again.
-de.DeleteData=Auch den Datenordner von ReSettlered IV löschen?%n%n%1%n%nEr enthält Ihre Spielstände, die Einstellungen und das übersetzte Spiel. Behalten Sie ihn, um nach einer neuen Installation weiterzuspielen.
+de.DeleteData=Auch den Datenordner von ReSettlered IV löschen?%n%n%1%n%nEr enthält deine Spielstände, die Einstellungen und das übersetzte Spiel. Behalte ihn, um nach einer neuen Installation weiterzuspielen.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"

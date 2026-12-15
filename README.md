@@ -160,9 +160,12 @@ Intel Mac yet.
 1. On Android 10 or later, install a [local build](docs/android.md#build-on-linux)
    for your device. Use `arm64-v8a` for a 64-bit ARM phone or tablet,
    or `x86_64` for an x86_64 device.
-2. Tap **GOG installer…** and select the offline `.exe` in Downloads.
+2. Choose the [data folder](docs/android.md#data-folder) for your saves,
+   settings and log. **Use this folder** takes `Documents/ReSettlered4`;
+   Android then asks once for access to all files.
+3. Tap **GOG installer…** and select the offline `.exe` in Downloads.
    **Game folder…** also accepts a folder containing `Exe/S4_Main.exe`.
-3. Wait for the import and compilation to finish, then tap **Play**.
+4. Wait for the import and compilation to finish, then tap **Play**.
    Tap to click, hold and release for a right click, drag to scroll
    and pinch to zoom. See [Android](docs/android.md) for the controls and updates.
 
@@ -188,7 +191,7 @@ folder is only read.
 | Windows | `%APPDATA%\ReSettlered4\` |
 | Linux | `~/.local/share/ReSettlered4/` |
 | macOS | `~/Library/Application Support/ReSettlered4/` |
-| Android | Internal app storage. Clearing app data deletes the imported game and saves. |
+| Android | the folder chosen at the first start, `Documents/ReSettlered4` by default ([Android](docs/android.md#data-folder)) |
 
 | What | Where in it |
 |---|---|
@@ -196,14 +199,15 @@ folder is only read.
 | The game's settings | `Config/` (`GameSettings.cfg`, and `MiscData1.cfg` when you chose a game language) |
 | ReSettlered IV's settings and patches | `settings.ini` |
 | Log | `resettlered4.log`; the start before is in `resettlered4-previous.log` |
-| A game unpacked from GOG or copied on Android | `game/` |
-| The translation and the optimized module | `gen/`, `gen/hot/` |
+| A game unpacked from GOG or copied on Android | `game/` (on Android in app storage) |
+| The translation and the optimized module | `gen/`, `gen/hot/` (on Android in app storage) |
 
 ## Reporting problems
 
 [Open an issue](https://github.com/fthomys/ReSettlered4/issues/new) with
 `resettlered4.log` from the start where it happened (**Tools**, **Open
-log** in the launcher), your system and your graphics card. Never attach
+log** in the launcher; on Android in the data folder), your system and
+your graphics card. Never attach
 game files or the `game/` and `gen/` folders.
 
 ## For developers

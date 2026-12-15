@@ -10,8 +10,31 @@ static const char *const texts[T_COUNT] = {
     [T_ERROR] = "Error",
     [T_ANDROID_GAME] = "You need your own copy of The Settlers IV Gold Edition from GOG.",
     [T_ANDROID_SOURCE] = "Select GOG's offline installer (.exe) or the game folder containing Exe. "
-        "ReSettlered IV copies the game into app storage. Your saved games stay there "
-        "too.",
+        "ReSettlered IV copies the game into app storage.",
+    [T_DATA_TITLE] = "Data folder",
+    [T_DATA_TEXT] = "Your saves, settings and log go into a folder you can open with a file manager or from "
+        "a computer over USB. For that, Android asks once for access to all files. The game and its "
+        "translation stay in app storage.",
+    [T_DATA_MOVE] = "What ReSettlered IV has saved so far moves there.",
+    [T_DATA_AT] = "Data folder: %s",
+    [T_DATA_LOST] = "ReSettlered IV can no longer write to %s. Allow access again or choose another folder.",
+    [T_DATA_USE] = "Use this folder",
+    [T_DATA_PICK] = "Other folder…",
+    [T_DATA_CHANGE] = "Change data folder…",
+    [T_DATA_MOVING] = "Moving your data…",
+    [T_DATA_ACCESS] = "Without access to all files, ReSettlered IV cannot write outside app storage. You can "
+        "keep the data in the app instead.",
+    [T_DATA_OCCUPIED] = "This folder holds other files. Choose an empty folder or one ReSettlered IV used "
+        "before.",
+    [T_DATA_REMOTE] = "Choose a folder on this device's storage.",
+    [T_DATA_FAILED] = "The data could not be moved. Check the free space and the folder's access.",
+    [T_DATA_APP] = "Keep in the app…",
+    [T_DATA_APP_WARN] = "Your saves, settings and log then stay inside the app. No file manager and no "
+        "computer over USB can open them, so you cannot back up your saves or attach the log to a bug report. "
+        "Uninstalling the app or clearing its data deletes them. You can still choose a data folder later "
+        "under Tools.",
+    [T_DATA_APP_USE] = "Keep in the app",
+    [T_DATA_IN_APP] = "Data folder: inside the app, out of reach of file managers.",
     [T_ANDROID_INVALID] = "The selected folder does not contain Exe/S4_Main.exe.",
     [T_COPYING] = "Copying game files…",
     [T_WELCOME_TITLE] = "Welcome",

@@ -10,8 +10,33 @@ static const char *const texts[T_COUNT] = {
     [T_ERROR] = "Errore",
     [T_ANDROID_GAME] = "Serve una copia di The Settlers IV Gold Edition acquistata su GOG.",
     [T_ANDROID_SOURCE] = "Scelga l'installer offline di GOG (.exe) o la cartella del gioco che contiene "
-        "la cartella Exe. ReSettlered IV copia il gioco nella memoria dell'app e "
-        "conserva lì anche i salvataggi.",
+        "la cartella Exe. ReSettlered IV copia il gioco nella memoria dell'app.",
+    [T_DATA_TITLE] = "Cartella dati",
+    [T_DATA_TEXT] = "Salvataggi, impostazioni e registro stanno in una cartella che può aprire con un gestore "
+        "di file o da un computer via USB. Per questo Android chiede una volta l'accesso a tutti i file. Il "
+        "gioco e la sua traduzione restano nella memoria dell'app.",
+    [T_DATA_MOVE] = "Quello che ReSettlered IV ha salvato finora viene spostato lì.",
+    [T_DATA_AT] = "Cartella dati: %s",
+    [T_DATA_LOST] = "ReSettlered IV non può più scrivere in %s. Consenta di nuovo l'accesso o scelga un'altra "
+        "cartella.",
+    [T_DATA_USE] = "Usa questa cartella",
+    [T_DATA_PICK] = "Altra cartella…",
+    [T_DATA_CHANGE] = "Cambia cartella dati…",
+    [T_DATA_MOVING] = "Spostamento dei dati…",
+    [T_DATA_ACCESS] = "Senza l'accesso a tutti i file ReSettlered IV non può scrivere fuori dalla memoria "
+        "dell'app. Può invece tenere i dati nell'app.",
+    [T_DATA_OCCUPIED] = "Questa cartella contiene altri file. Scelga una cartella vuota o una già usata da "
+        "ReSettlered IV.",
+    [T_DATA_REMOTE] = "Scelga una cartella nella memoria di questo dispositivo.",
+    [T_DATA_FAILED] = "Non è stato possibile spostare i dati. Controlli lo spazio libero e l'accesso alla "
+        "cartella.",
+    [T_DATA_APP] = "Tieni nell'app…",
+    [T_DATA_APP_WARN] = "Salvataggi, impostazioni e registro restano allora nell'app. Nessun gestore di file e "
+        "nessun computer via USB può aprirli: non potrà fare copie dei salvataggi né allegare il registro a una "
+        "segnalazione. Disinstallare l'app o cancellarne i dati li elimina. Può comunque scegliere una cartella "
+        "dati più tardi in Strumenti.",
+    [T_DATA_APP_USE] = "Tieni nell'app",
+    [T_DATA_IN_APP] = "Cartella dati: nell'app, fuori dalla portata dei gestori di file.",
     [T_ANDROID_INVALID] = "La cartella scelta non contiene Exe/S4_Main.exe.",
     [T_COPYING] = "Copia dei file di gioco…",
     [T_WELCOME_TITLE] = "Benvenuto",

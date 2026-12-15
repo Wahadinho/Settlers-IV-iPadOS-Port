@@ -5,8 +5,9 @@
 - [shell eats backslashes](feedback-shell-backslashes.md): use Edit/Write, not Bash heredocs, for text with backslashes
 - [window tests](feedback-window-tests.md): second monitor, no focus, no SendInput while the owner plays
 - [test briefly](feedback-testing.md): build and check once, the owner tests the rest and reports
-- [German texts by hand](feedback-german-texts.md): every launcher text also in launcher_de.c, no Crowdin here
+- [German texts by hand](feedback-german-texts.md): every launcher text also in launcher_de.c, addressing the player with "du", no Crowdin here
 - [wheel zoom in steps](decision-wheel-zoom.md): fixed levels around the pointer; gliding was tried and rejected
 - [owner answers issues](feedback-github-issues.md): never comment on GitHub issues or PRs
 - [UI scale](decision-ui-scale.md): whole GUI, one setting in ReSettlered IV's menu
 - [side panel](decision-side-panel.md): only whole boxes, map under and below the panel; the grown small-view box is gone
+- [Android data folder](decision-android-data-folder.md): chosen shared folder written directly with all files access, game/gen private, keep-in-app fallback; mirroring rejected
