@@ -126,44 +126,15 @@
 #define GAME_LANGUAGE 0x7b8d48u          /* 1 German */
 #define SCREENMODE 0x7b8d88u             /* the GameSettings value Screenmode */
 #define FN_SAVE_SETTINGS 0x4bf870u       /* writes Config\GameSettings.cfg, no arguments */
-/* GfxEngine makes GUI surfaces numbered below this (0x18c08106); a dialog's type is its number */
-#define GUI_SURFACES 14u
-/* IGuiEngine::OpenDialog, stdcall (this, dialog, callback), and its import; the callback is
- * cdecl (dialog, control, event) and returns a bool. GUI_SET is GuiEngine's current set. */
+/* IGuiEngine::OpenDialog, stdcall (this, dialog, callback); GUI_SET is GuiEngine's current set */
 #define FN_GUI_OPEN_DIALOG 188039f0
-#define IMP_GUI_OPEN 0x5c12acu
 #define GUI_SET 0x18811b08u
-/* GuiEngine's drawing of its dialogs, cdecl (type, or -1 for what changed); a dword per type
- * from GUI_OPEN, the open dialog's index + 1; GUI_GFX its IGfxEngine */
-#define FN_GUI_RENDER 18803c70
-#define GUI_OPEN 0x18811ac4u
-#define GUI_GFX 0x18811bc8u
-/* IGfxEngine::CreateGuiSurface (this, surface, rect *) returns its number or -1, and keeps
- * a surface that exists; IGfxEngine::DestroyGuiSurface (this, surface); stdcall. Both make
- * and free surfaces only while GUI_ONLY (GfxEngine's copy of the configuration's "GUI only
- * mode") is set; in a game they move and hide the ones f_18c08a40 made from its table
- * (0x18c33488, 0x1c bytes a surface) */
-#define FN_GFX_CREATE_GUI_SURFACE 18c080b0
-#define FN_GFX_DESTROY_GUI_SURFACE 0x18c08270u
-#define GFX_GUI_ONLY 0x18c38fcau
-/* each GUI surface's rectangle (left, top, right, bottom and a dword more); a move keeps its size */
-#define GFX_GUI_RECTS 0x18c40a68u
-#define GFX_GUI_RECT 20u
 /* IGfxEngine::EnableCameraWindow (this, on, x, y, width, height), stdcall: the side panel's small
- * view, which the game asks for at 16,818 174x190 (0x55f6a7); GfxEngine keeps its height at
- * CAMERA_H and takes only heights below CAMERA_MAX_H (256). GAME_GFX is the game's IGfxEngine. */
+ * view, which the game asks for at 16,818 174x190 (0x55f6a7); GfxEngine takes only views below
+ * CAMERA_MAX_W (210) by CAMERA_MAX_H (256) */
 #define FN_GFX_CAMERA_WINDOW 18c07d10
-#define FN_GFX_CAMERA_WINDOW_ADDR 0x18c07d10u
-#define CAMERA_H 0x18c3904cu
 #define CAMERA_MAX_W 0x18c333e4u
 #define CAMERA_MAX_H 0x18c333e8u
-#define GAME_GFX 0xa32a08u
-/* IGfxEngine::BeginWriteToSurface (this, surface, pitch in bytes *) gives the pixels,
- * IGfxEngine::EndWriteToSurface (this, surface); stdcall */
-#define FN_GFX_BEGIN_WRITE 0x18c082f0u
-#define FN_GFX_END_WRITE 0x18c083f0u
-/* a game function that only returns true (mov al, 1; ret), the filler's callback */
-#define FN_RETURN_TRUE 0x41cf20u
 /* IGuiEngine's imports, each stdcall (this, dialog, control[, value]) */
 #define IMP_GUI_SET_TEXT 0x5c127cu
 #define IMP_GUI_SELECT 0x5c12b8u
@@ -245,5 +216,18 @@
  * rectangle at +8. It places its boxes and the message window by that size */
 #define FN_GAME_GUI_EVENT 0055f860
 #define EVENT_SCREEN_SIZE 0x272u
+
+/* panel.c: f_00561430 opens the side panel's boxes by the screen's height in ECX, tested at
+ * 0x561566 (above 600: the box at 0,600, which ends at line 768) and 0x56161c (above 768: the
+ * box at 0,768 with the small view, which ends at 1024). At the hook the flags of the first
+ * test are set; the height stays at [esp+0x70] for the message window. */
+#define HOOK_PANEL_BOXES 00561570
+#define PANEL_BOXES_MORE 0x56161cu      /* above 600: the second test */
+#define PANEL_BOXES_NONE 0x561576u      /* up to 600: both boxes closed */
+#define PANEL_FIRST_BOX_END 768
+#define PANEL_LAST_BOX_END 1024
+#define PANEL_SHORT_HEIGHT 600
+/* the small view's width; RenderFrame draws the view while it is above 0 (0x18c05889) */
+#define CAMERA_W 0x18c39048u
 
 #endif

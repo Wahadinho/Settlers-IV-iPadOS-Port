@@ -42,8 +42,6 @@ MOD_REPLACE(FN_SCREENMODE_DEFAULT)
 #define DIALOG_H 8u
 #define DIALOG_PIC 10u
 #define DIALOG_CONTROLS 12u
-#define DIALOG_FLAGS 14u                /* overlaps the first control's record */
-#define DIALOG_PLAIN 2u                 /* a plain fill instead of the background picture */
 #define DIALOG_HEAD 14u
 #define CONTROL 36u
 #define C_X 2u
@@ -63,23 +61,6 @@ MOD_REPLACE(FN_SCREENMODE_DEFAULT)
 #define TYPE_TEXT 0x04u
 #define TYPE_PICTURE 0x06u
 
-/* Above 1024 lines the side panel's last box (the small view's) grows to the screen's bottom
- * (owner, 2026-12-07): its frame's sides go on down, its bottom edge moves to the bottom, and
- * the small view is as much taller. GuiEngine draws a picture only at its own size or smaller,
- * so the box keeps its dialog and picture, a filler dialog below it has a plain background,
- * and both get their rows from the box's picture once GuiEngine drew the box. */
-#define FILL_LAST_LINE 4096             /* the runtime's DirectDraw takes up to 4096 lines */
-#define FILL_BYTES (DIALOG_HEAD + 2)
-static uint32_t filler, filler_set, filler_index, filler_type, column_end_index, pitch_word;
-static uint32_t end_box, end_type;      /* the box that grows, in the patch's set */
-/* the box's rows as GuiEngine drew them from its picture, for both surfaces */
-#define BOX_ROWS_MAX 512
-#define BOX_ROW_BYTES 1024
-static uint8_t box_rows[BOX_ROWS_MAX][BOX_ROW_BYTES];
-static uint32_t box_saved_rows;
-/* the small view as the game asked for it: on, x, y, width, height */
-static uint32_t camera_args[5];
-static bool camera_known, composing;
 /* GuiEngine reads the set this patch hands it until the next one (it keeps no copy); the one
  * before is freed once GuiEngine has moved on */
 static uint32_t set_copy, old_copy;
@@ -177,25 +158,8 @@ static uint32_t on_screen(uint32_t y, uint32_t h)
     return y >= gh ? 0 : y + h > gh ? gh - y : h;
 }
 
-/* the lines the screen has below the column, 0 at 1024 lines and less */
-static int below_column(int screen_h)
-{
-    int rows = screen_h - (int)RW(filler + DIALOG_Y), most = FILL_LAST_LINE - (int)RW(filler + DIALOG_Y);
-    return rows < 0 ? 0 : rows > most ? most : rows;
-}
-
-/* The filler as high as the screen leaves below the column; with nothing left a line of it,
- * off the screen */
-static void fit_filler(int screen_h)
-{
-    if (!filler)
-        return;
-    int rows = below_column(screen_h);
-    WW(filler + DIALOG_H, rows > 0 ? (uint32_t)rows : 1);
-}
-
-/* The set as the game loaded it, or a copy with the panel rebuilt (more controls in dialog
- * 0x24, the dialogs after it moved by as much) and the filler as one more dialog at the end. */
+/* The set as the game loaded it, or a copy with the panel rebuilt: more controls in dialog
+ * 0x24, the dialogs after it moved by as much. */
 static uint32_t rebuild_set(uint32_t set)
 {
     uint32_t count = RD(set + SET_DIALOGS), size = RD(set + SET_SIZE), panel = 0;
@@ -211,43 +175,21 @@ static uint32_t rebuild_set(uint32_t set)
         if (k == NEW_COUNT)
             break;
     }
-    /* the column: the boxes as wide as the panel at the left edge; the lowest is the box that
-     * grows, its end the line the filler starts at; the filler's type is one no dialog has */
-    uint32_t column_w = RW(panel + DIALOG_W), box = 0, column_end = 0, types_used = 0;
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t d = set + RD(set + SET_OFFSETS + 4 * i);
-        types_used |= RW(d + DIALOG_TYPE) < 32 ? 1u << RW(d + DIALOG_TYPE) : 0;
-        if (RW(d + DIALOG_X) || RW(d + DIALOG_W) != column_w)
-            continue;
-        if (RW(d + DIALOG_Y) + RW(d + DIALOG_H) > column_end) {
-            column_end = RW(d + DIALOG_Y) + RW(d + DIALOG_H);
-            column_end_index = i;
-            box = d;
-        }
-    }
-    uint32_t fill_type = 0;
-    while (fill_type < GUI_SURFACES && (types_used >> fill_type & 1))
-        fill_type++;
-    bool can_fill = fill_type < GUI_SURFACES && box && column_end < FILL_LAST_LINE && RW(box + DIALOG_H) <= BOX_ROWS_MAX &&
-                    column_w * 2 <= BOX_ROW_BYTES;
-    uint32_t fill = can_fill ? FILL_BYTES : 0, slot = fill ? 4 : 0;
-
     uint32_t n = RW(panel + DIALOG_CONTROLS), end = panel + DIALOG_HEAD + n * CONTROL - set;
-    uint32_t table = SET_OFFSETS + 4 * count, extra = NEW_COUNT * CONTROL;
-    uint32_t copy = guest_alloc(size + slot + extra + fill);
+    uint32_t extra = NEW_COUNT * CONTROL;
+    uint32_t copy = guest_alloc(size + extra);
     if (old_copy && RD(GUI_SET) != old_copy)
         guest_free(old_copy);
     old_copy = set_copy;
     set_copy = copy;
-    memcpy(MEM_PTR(copy), MEM_PTR(set), table);
-    memcpy(MEM_PTR(copy) + table + slot, MEM_PTR(set) + table, end - table);
-    memcpy(MEM_PTR(copy) + end + slot + extra, MEM_PTR(set) + end, size - end);
-    WD(copy + SET_SIZE, size + slot + extra + fill);
+    memcpy(MEM_PTR(copy), MEM_PTR(set), end);
+    memcpy(MEM_PTR(copy) + end + extra, MEM_PTR(set) + end, size - end);
+    WD(copy + SET_SIZE, size + extra);
     for (uint32_t i = 0; i < count; i++) {
         uint32_t o = RD(copy + SET_OFFSETS + 4 * i);
-        WD(copy + SET_OFFSETS + 4 * i, o + slot + (o >= end ? extra : 0));
+        WD(copy + SET_OFFSETS + 4 * i, o + (o >= end ? extra : 0));
     }
-    panel += copy - set + slot;
+    panel += copy - set;
     WW(panel + DIALOG_CONTROLS, n + NEW_COUNT);
     for (size_t i = 0; i < sizeof layout / sizeof *layout; i++) {
         uint32_t c = control_of(panel, layout[i].id);
@@ -269,7 +211,7 @@ static uint32_t rebuild_set(uint32_t set)
         }
     }
     uint32_t radio = control_of(panel, GFX_RADIO_LSC_HW), label = control_of(panel, GFX_LABEL_LSC_HW);
-    uint32_t at = copy + end + slot;
+    uint32_t at = copy + end;
     add_control(at, radio, new_first + NEW_UP, TYPE_BUTTON, 170, 26, 24, 24, PIC_ARROW_UP, PIC_ARROW_UP_PRESSED);
     add_control(at + CONTROL, radio, new_first + NEW_DOWN, TYPE_BUTTON, 170, 66, 24, 24, PIC_ARROW_DOWN,
                 PIC_ARROW_DOWN_PRESSED);
@@ -278,29 +220,6 @@ static uint32_t rebuild_set(uint32_t set)
     add_control(at + 4 * CONTROL, radio, new_first + NEW_APPLY, TYPE_BUTTON, 30, 307, 30, 30, PIC_THUMB_UP,
                 PIC_THUMB_UP_PRESSED);
     add_control(at + 5 * CONTROL, label, new_first + NEW_LABEL_APPLY, TYPE_TEXT, 66, 312, 140, 20, 0, 0);
-
-    filler = 0;
-    if (!fill)
-        return copy;
-    end_box = box + (copy - set) + slot + (box - set >= end ? extra : 0);
-    end_type = RW(end_box + DIALOG_TYPE);
-    box_saved_rows = 0;
-    camera_known = false;
-    filler = copy + size + slot + extra;
-    filler_set = copy;
-    filler_index = count;
-    filler_type = fill_type;
-    WD(copy + SET_DIALOGS, count + 1);
-    WD(copy + SET_OFFSETS + 4 * count, filler - copy);
-    memset(MEM_PTR(filler), 0, fill);
-    WW(filler + DIALOG_TYPE, fill_type);
-    WW(filler + DIALOG_Y, column_end);
-    WW(filler + DIALOG_W, column_w);
-    WW(filler + DIALOG_PIC, RW(end_box + DIALOG_PIC));
-    WW(filler + DIALOG_FLAGS, DIALOG_PLAIN);
-    if (!pitch_word)
-        pitch_word = guest_alloc(4);
-    fit_filler(FILL_LAST_LINE);
     return copy;
 }
 
@@ -478,203 +397,14 @@ MOD_REPLACE(FN_PANEL_LABELS)
     restore(k);
 }
 
-/* GfxEngine's CreateGuiSurface (this, number, rect): in a game it only moves the surface that
- * f_18c08a40 made at a fixed size (the filler's number 210x256). The filler's is made again
- * at the filler's size the way f_18c08a40 makes them, with GUI_ONLY set meanwhile. */
-MOD_REPLACE(FN_GFX_CREATE_GUI_SURFACE)
-{
-    uint32_t gfx = ARG(0), id = ARG(1);
-    if (!filler || id != filler_type || RD(GUI_SET) != filler_set) {
-        MOD_ORIGINAL(FN_GFX_CREATE_GUI_SURFACE);
-        return;
-    }
-    uint8_t gui_only = RB(GFX_GUI_ONLY);
-    WB(GFX_GUI_ONLY, 1);
-    Kept k = keep();
-    PUSH32(id);
-    PUSH32(gfx);
-    guest_call(FN_GFX_DESTROY_GUI_SURFACE);
-    restore(k);
-    MOD_ORIGINAL(FN_GFX_CREATE_GUI_SURFACE);
-    WB(GFX_GUI_ONLY, gui_only);
-}
-
-/* GuiEngine's OpenDialog: when the game opens the side panel's lowest box of the set this
- * patch built, the filler below it opens too, as high as the screen needs */
+/* GuiEngine's OpenDialog: the copy of the set before is freed once GuiEngine has moved on */
 MOD_REPLACE(FN_GUI_OPEN_DIALOG)
 {
-    uint32_t index = ARG(1);
     MOD_ORIGINAL(FN_GUI_OPEN_DIALOG);
     if (old_copy && RD(GUI_SET) != old_copy) {
         guest_free(old_copy);
         old_copy = 0;
     }
-    if (!filler || RD(GUI_SET) != filler_set || index != column_end_index)
-        return;
-    Kept k = keep();
-    fit_filler(gui_height());
-    PUSH32(FN_RETURN_TRUE);
-    PUSH32(filler_index);
-    PUSH32(RD(GUI_OBJECT));
-    guest_call(RD(IMP_GUI_OPEN));
-    restore(k);
-}
-
-static bool is_open(uint32_t type, uint32_t index) { return RD(GUI_OPEN + 4 * type) == index + 1; }
-
-/* a GUI surface's pixels (0 if it has none) and its pitch in bytes; unlock_surface after */
-static uint32_t lock_surface(uint32_t number, uint32_t *pitch)
-{
-    PUSH32(pitch_word);
-    PUSH32(number);
-    PUSH32(RD(GUI_GFX));
-    guest_call(FN_GFX_BEGIN_WRITE);
-    *pitch = RD(pitch_word);
-    return EAX;
-}
-
-static void unlock_surface(uint32_t number)
-{
-    PUSH32(number);
-    PUSH32(RD(GUI_GFX));
-    guest_call(FN_GFX_END_WRITE);
-}
-
-/* the lines a GUI surface really has, which after GfxEngine was made again can still be its
- * fixed size until GuiEngine asks for it */
-static uint32_t surface_rows(uint32_t number)
-{
-    int32_t top = (int32_t)RD(GFX_GUI_RECTS + number * GFX_GUI_RECT + 4);
-    int32_t bottom = (int32_t)RD(GFX_GUI_RECTS + number * GFX_GUI_RECT + 12);
-    return bottom > top ? (uint32_t)(bottom - top) : 0;
-}
-
-/* The small view inside the box, in the box's lines and columns; false before the game asked
- * for it */
-typedef struct {
-    uint32_t x0, x1, y0, y1;
-} View;
-
-static bool view_in_box(View *v)
-{
-    if (!camera_known)
-        return false;
-    v->x0 = camera_args[1] - RW(end_box + DIALOG_X);
-    v->x1 = v->x0 + camera_args[3];
-    v->y0 = camera_args[2] - RW(end_box + DIALOG_Y);
-    v->y1 = v->y0 + camera_args[4];
-    return v->y1 <= RW(end_box + DIALOG_H) && v->x1 <= RW(end_box + DIALOG_W) && v->y1 > v->y0 + 2;
-}
-
-static int channel_diff(uint16_t a, uint16_t b)
-{
-    int dr = (a >> 11) - (b >> 11), dg = (a >> 5 & 63) - (b >> 5 & 63), db = (a & 31) - (b & 31);
-    return (dr < 0 ? -dr : dr) + (dg < 0 ? -dg : dg) + (db < 0 ? -db : db);
-}
-
-/* The sides along the view repeat from this line to the view's last: the line whose line above
- * looks most like the view's last line, outside the view, so the seam hardly shows (as
- * ReSettlered II widens its frame) */
-#define REPEAT_MIN 32
-static uint32_t repeat_from(const View *v)
-{
-    uint32_t w = RW(end_box + DIALOG_W), best = v->y0 + 1;
-    long best_diff = -1;
-    for (uint32_t r = v->y0 + 1; r + REPEAT_MIN <= v->y1; r++) {
-        long diff = 0;
-        for (uint32_t x = 0; x < w; x++)
-            if (x < v->x0 || x >= v->x1)
-                diff += channel_diff((uint16_t)(box_rows[r - 1][2 * x] | box_rows[r - 1][2 * x + 1] << 8),
-                                     (uint16_t)(box_rows[v->y1 - 1][2 * x] | box_rows[v->y1 - 1][2 * x + 1] << 8));
-        if (best_diff < 0 || diff < best_diff) {
-            best_diff = diff;
-            best = r;
-        }
-    }
-    return best;
-}
-
-/* The box's picture line that line r of the grown box shows (the box's lines first, then the
- * filler's): the box as drawn down to the view's end, the sides repeated, the frame's bottom
- * at the screen's bottom */
-static uint32_t source_line(uint32_t r, uint32_t lines, const View *v, uint32_t from)
-{
-    uint32_t box_h = RW(end_box + DIALOG_H), bottom = box_h - v->y1;
-    if (r >= lines - bottom)
-        return v->y1 + (r - (lines - bottom));
-    if (r < v->y1)
-        return r;
-    return from + (r - v->y1) % (v->y1 - from);
-}
-
-/* the box's own surface (lines from the view's end) or the filler's, from the saved lines */
-static void compose(uint32_t number)
-{
-    View v;
-    if (!box_saved_rows || !view_in_box(&v))
-        return;
-    int sh = gui_height();
-    uint32_t box_h = RW(end_box + DIALOG_H), bytes = RW(end_box + DIALOG_W) * 2;
-    uint32_t extra = (uint32_t)below_column(sh), lines = box_h + extra, from = repeat_from(&v);
-    uint32_t first = number == end_type ? v.y1 : box_h, last = number == end_type ? box_h : lines;
-    if (number == end_type && !extra)
-        return;
-    uint32_t pitch, pixels = lock_surface(number, &pitch);
-    if (!pixels)
-        return;
-    uint32_t rows = surface_rows(number), offset = number == end_type ? 0 : box_h;
-    for (uint32_t r = first; r < last && r - offset < rows && pitch >= bytes; r++)
-        memcpy(MEM_PTR(pixels) + (r - offset) * pitch, box_rows[source_line(r, lines, &v, from)], bytes);
-    unlock_surface(number);
-}
-
-/* the box's lines as GuiEngine just drew them from its picture */
-static void save_box(void)
-{
-    uint32_t pitch, pixels = lock_surface(end_type, &pitch);
-    uint32_t box_h = RW(end_box + DIALOG_H), bytes = RW(end_box + DIALOG_W) * 2;
-    box_saved_rows = 0;
-    if (pixels && pitch >= bytes && surface_rows(end_type) >= box_h) {
-        for (uint32_t r = 0; r < box_h; r++)
-            memcpy(box_rows[r], MEM_PTR(pixels) + r * pitch, bytes);
-        box_saved_rows = box_h;
-    }
-    if (pixels)
-        unlock_surface(end_type);
-}
-
-/* the small view as high as the screen lets the box grow, asked again with the game's values */
-static void fit_camera(void)
-{
-    if (!camera_known || RD(CAMERA_H) == (uint32_t)ui_scaled((int)on_screen(camera_args[2],
-                                       camera_args[4] + (uint32_t)below_column(gui_height()))))
-        return;
-    for (int i = 4; i >= 0; i--)
-        PUSH32(camera_args[i]);
-    PUSH32(RD(GAME_GFX));
-    guest_call(FN_GFX_CAMERA_WINDOW_ADDR);
-}
-
-/* GuiEngine's drawing of the open dialogs (one type, or -1 for what changed): after the box or
- * the filler was drawn whole, their lines below the view are put together anew */
-MOD_REPLACE(FN_GUI_RENDER)
-{
-    uint32_t type = ARG(0);
-    MOD_ORIGINAL(FN_GUI_RENDER);
-    if (!filler || composing || RD(GUI_SET) != filler_set ||
-        (type != end_type && type != filler_type))
-        return;
-    Kept k = keep();
-    composing = true;
-    if (type == end_type && is_open(end_type, column_end_index)) {
-        save_box();
-        fit_camera();
-        compose(end_type);
-    } else if (type == filler_type && is_open(filler_type, filler_index)) {
-        compose(filler_type);
-    }
-    composing = false;
-    restore(k);
 }
 
 /* GfxEngine takes views below 210x256 only: cuts the view in the arguments to the screen (a
@@ -700,37 +430,12 @@ static void unlimit_view(void)
     WD(CAMERA_MAX_H, view_max_h);
 }
 
-/* GfxEngine's EnableCameraWindow (this, on, x, y, width, height): the small view in the box
- * grows with it */
+/* GfxEngine's EnableCameraWindow (this, on, x, y, width, height) */
 MOD_REPLACE(FN_GFX_CAMERA_WINDOW)
 {
-    uint32_t x = ARG(2), y = ARG(3), w = ARG(4), h = ARG(5);
-    if (!filler || RD(GUI_SET) != filler_set || x < RW(end_box + DIALOG_X) ||
-        y < RW(end_box + DIALOG_Y) || x + w > RW(end_box + DIALOG_X) + RW(end_box + DIALOG_W) ||
-        y + h > RW(end_box + DIALOG_Y) + RW(end_box + DIALOG_H)) {
-        fit_view();
-        MOD_ORIGINAL(FN_GFX_CAMERA_WINDOW);
-        unlimit_view();
-        return;
-    }
-    for (int i = 0; i < 5; i++)
-        camera_args[i] = ARG(1 + i);
-    camera_known = true;
-    WD(ESP + 4 + 5 * 4, h + (uint32_t)below_column(gui_height()));
     fit_view();
     MOD_ORIGINAL(FN_GFX_CAMERA_WINDOW);
     unlimit_view();
-    if (composing)
-        return;
-    /* the view's place is known now: the box and the filler get their lines */
-    Kept k = keep();
-    composing = true;
-    if (is_open(end_type, column_end_index))
-        compose(end_type);
-    if (is_open(filler_type, filler_index))
-        compose(filler_type);
-    composing = false;
-    restore(k);
 }
 
 /* the game's states first, then the rows, arrows and modes it does not know */
@@ -796,8 +501,6 @@ MOD_HOOK(HOOK_PANEL_CLICK)
         guest_call(FN_SAVE_SETTINGS);
         /* every size is mode 3, so the game's own mode click would see nothing new */
         if (w != sizes[chosen][0] || h != sizes[chosen][1]) {
-            /* GuiEngine makes the surfaces again at the dialogs' sizes after the rebuild */
-            fit_filler(sizes[chosen][1] * 100 / ui_percent_for(sizes[chosen][0], sizes[chosen][1]));
             ESI = MODE_FOR_CHOSEN_SIZE;
             target = PANEL_SEND_MODE;
         }

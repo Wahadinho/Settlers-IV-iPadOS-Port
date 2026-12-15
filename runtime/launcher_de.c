@@ -92,6 +92,14 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_WHEEL_ZOOM_HINT] = "Das Mausrad zoomt die Karte in sechs Stufen von 50 bis "
         "200 %, um den Zeiger herum. Das Original zoomt in kleinen Schritten um einen "
         "festen Punkt der Ansicht.",
+    [T_PATCH_WHOLE_PANEL] = "Ganze Seitenleiste",
+    [T_PATCH_WHOLE_PANEL_HINT] = "Die Seitenleiste zeigt nur die Kästen, die ganz auf den "
+        "Bildschirm passen, bei jeder Auflösung und Größe der Oberfläche. Das Original "
+        "schneidet zwischen 600, 768 und 1024 Zeilen den untersten Kasten ab.",
+    [T_PATCH_MAP_UNDER_PANEL] = "Karte unter der Seitenleiste",
+    [T_PATCH_MAP_UNDER_PANEL_HINT] = "Die Karte geht unter der Seitenleiste und unter "
+        "ihrem letzten Kasten weiter. Im Original bleibt der Streifen unter der Leiste "
+        "schwarz.",
     [T_TOOLS_TEXT] = "Spielordner, Übersetzung und die Ordner von ReSettlered IV.",
     [T_CHANGE_FOLDER] = "Anderen Spielordner wählen…",
     [T_UNPACK_INSTALLER] = "GOG-Installer entpacken…",

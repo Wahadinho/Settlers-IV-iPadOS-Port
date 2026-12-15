@@ -86,6 +86,13 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_SKIP_INTRO] = "Salta l'intro",
     [T_PATCH_SKIP_INTRO_HINT] = "Nessun logo Ubisoft o Blue Byte e nessun filmato iniziale: "
         "il gioco parte dal menu principale.",
+    [T_PATCH_WHOLE_PANEL] = "Pannello laterale intero",
+    [T_PATCH_WHOLE_PANEL_HINT] = "Il pannello laterale mostra solo i riquadri che entrano "
+        "interi nello schermo, con ogni risoluzione e dimensione dell'interfaccia. "
+        "L'originale taglia l'ultimo riquadro tra 600, 768 e 1024 righe.",
+    [T_PATCH_MAP_UNDER_PANEL] = "Mappa sotto il pannello laterale",
+    [T_PATCH_MAP_UNDER_PANEL_HINT] = "La mappa continua sotto il pannello laterale e sotto "
+        "il suo ultimo riquadro. Nell'originale la striscia sotto il pannello resta nera.",
     [T_TOOLS_TEXT] = "La cartella del gioco, la traduzione e le cartelle di ReSettlered IV.",
     [T_CHANGE_FOLDER] = "Scegli un'altra cartella del gioco…",
     [T_UNPACK_INSTALLER] = "Estrai un installer GOG…",

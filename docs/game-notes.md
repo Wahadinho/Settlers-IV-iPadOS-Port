@@ -479,10 +479,12 @@ Zoom of the main view, in the same handler (`this` in EBX or ECX):
   mode is not known.
 - Event 0x1b (0x4c7c0e) sets the size from the event's value.
 - `f_004ca8c0` sets the scroll offsets to the camera minus a third of
-  `GetOutputWidth` and half of `GetOutputHeight`. The view starts at
-  GfxEngine's left GUI border (`SetWidthOfLeftGuiBorder`, value at
-  0x18c39028; 212 with the side panel), so a screen point x, y lies at
-  camera + (x - border - width / 3, y - height / 2).
+  `GetOutputWidth` and half of `GetOutputHeight`. `wheel_zoom` takes a
+  screen point x, y to lie at camera + (x - border - width / 3, y -
+  height / 2), with GfxEngine's left GUI border (`SetWidthOfLeftGuiBorder`,
+  value at 0x18c39028; 212 with the side panel). Measured at 2560x1440,
+  the zoom keeps the spot under the pointer with the border at 212 and at
+  0, and the map is drawn at the same place with both.
 - `GetCurrentZoomFactor` (0x18c07710) returns the size / 24 pixels
   (0x18c39060); `SetTriangleSize` (0x18c05160) takes 2 to 190 pixels.
 - At 12 pixels (50 %) the view draws correctly at 1920x1080, landscape
@@ -934,7 +936,7 @@ A probe (a throwaway hook at 0x18c106c7 that turned 1280x1024 into
 panel on the left, at 131 to 147 fps on the laptop against 154 to 169 at
 1280x1024. Only below the side panel's last box (about y 1010 to 1080)
 the picture stays black: the game's GUI is laid out for at most 1024
-lines (`modern_display` fills it, below).
+lines (`map_under_panel` draws the map there, below).
 
 #### The main menu's lines
 
@@ -1000,7 +1002,10 @@ About the side panel and its last box:
   (0,250 210x350 or 0,210 210x390), 1 (0,600 210x168) and 2 (0,768
   210x256). The column ends at line 1024; the landscape starts right of
   it (also where the map is far from its edge, tried by scrolling), so
-  below it nothing is drawn.
+  below it nothing is drawn. That start is GfxEngine's left GUI border
+  (0x18c39028), which only clips: with it at 0 the map is drawn at the
+  same place, also under and below the column, and a click on the map
+  picks the same point (2560x1440, compared with 212).
 - GuiEngine keeps a pointer to the set it gets (0x18811b08) and copies
   nothing. The game reads the in-game set into a new buffer at every map
   start (0x4c62e8, stored at 0x7b875c at 0x4c62f4) and never frees the
@@ -1063,7 +1068,8 @@ About the side panel and its last box:
   else reads those two limits. `RenderFrame` draws the view through a
   viewport of that rectangle (`f_18c0e910` at 0x18c058ce), straight into
   the frame, for as long as the width is above 0, whatever `on` says; a
-  view off the screen fails the frame. Taller views were drawn correctly on the graphics card and
+  view off the screen fails the frame; `RenderFrame` skips the view at a
+  width of 0 or less (0x18c05889). Taller views were drawn correctly on the graphics card and
   in software, up to 2160 lines.
 - GuiEngine's event procedure is 0x18804b60 (cdecl, event: code, two
   parameters). For the codes 5, 7 to 10, 14 and 21 the second parameter
@@ -1072,8 +1078,20 @@ About the side panel and its last box:
 - The in-game GUI's handler `f_0055f860` (object, event) takes the screen
   from event 0x272, a rectangle at the event's +8 (senders
   `f_004c6f10`, `f_004ecc90`, `f_004e9f30`). It opens the side panel's
-  boxes by the height (above 600 and 768 lines, `f_00561430`) and puts
-  the message window at x 209 on the bottom edge.
+  boxes by the height and puts the message window at x 209 on the bottom
+  edge.
+- `f_00561430` (this in ESI) reads the height from `[esi+0x14]` into ECX
+  and keeps it at `[esp+0x70]` for the message window (0x56156c). Up to
+  600 lines (`cmp ecx,0x258` at 0x561566) it closes dialog 1, the
+  statistics at 0,600 (index in `[esi+0x30]`), and dialog 2, the small
+  view's box at 0,768 (`[esi+0x34]`), with `CloseDialog` (import
+  0x5c12b4); -1 marks a closed one. Above 600 it opens dialog 1 (callback
+  0x55f170); above 768 (`cmp ecx,0x300` at 0x56161f) also dialog 2
+  (0x561784, callback 0x55f340), else it closes dialog 2. A height
+  between 600, 768 and 1024 therefore opens a box that ends below the
+  screen.
+- Dialog 2's callback 0x55f340 turns the small view on at 0x55f6a7; a
+  magnifier click does it again at 0x55f31f. Nothing turns it off.
 - The map's handler turns a screen point into the minimap's with
   `f_004c6690` (point, out): minus (15,8), sheared.
 - The game's text table (`[0xa32a3c]`, thiscall method +4 with the text

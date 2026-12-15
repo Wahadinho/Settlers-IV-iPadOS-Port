@@ -161,10 +161,11 @@ card is usable or `software_render` is on.
         loading a saved game afterwards. Done: 1600x900 and 1280x720
         apply at once in fullscreen, borderless and window at 1920x1080;
         1024x768 also at once. A saved game afterwards still to look at
-  - [x] 5. Above 1024 lines the small view's box grows to the screen's
-        bottom
-  - [X] 5b. The grown box on a real screen; the magnifiers and the
-        crosshair with a taller view
+  - [x] 5. Above 1024 lines the map goes on under and below the side
+        panel (`map_under_panel`), as in the History Edition
+  - [x] 5b. The side panel opens only whole boxes at any height and
+        interface size (`whole_panel`, issue 14)
+  - [x] 5c. Both on a real screen with a mouse
   - [x] 6. The panel's texts in every language of the game the runtime
         shows
   - [X] 7. A look at the panel with each people played (Vikings, Mayas,

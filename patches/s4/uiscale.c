@@ -68,6 +68,14 @@ MOD_REPLACE(FN_GFX_CLIP_GUI_SURFACE)
     }
 }
 
+/* the map starts where the enlarged side panel ends; with map_under_panel at the left edge,
+ * under the panel and below its last box as in the History Edition. GfxEngine reads this one
+ * border for drawing and for every point of the map, so the map handler follows. */
+static uint32_t map_left(int border)
+{
+    return patch_on(P_MAP_UNDER_PANEL) ? 0 : (uint32_t)ui_scaled(border);
+}
+
 /* the minimap's picture is a blit of its own, its rectangle set once at the program's start */
 MOD_REPLACE(FN_GFX_RENDER_FRAME)
 {
@@ -76,17 +84,17 @@ MOD_REPLACE(FN_GFX_RENDER_FRAME)
     WD(GFX_MINIMAP_RECT + 4, (uint32_t)ui_scaled(y));
     WD(GFX_MINIMAP_RECT + 8, (uint32_t)ui_scaled(x + MINIMAP_W));
     WD(GFX_MINIMAP_RECT + 12, (uint32_t)ui_scaled(y + MINIMAP_H));
-    /* a size change may change the scale; GuiEngine sets the border only with a new set */
+    /* a size change may change the scale and the switch may change in the game; GuiEngine sets
+     * the border only with a new set */
     if (left_border >= 0)
-        WD(GFX_LEFT_BORDER, (uint32_t)ui_scaled(left_border));
+        WD(GFX_LEFT_BORDER, map_left(left_border));
     MOD_ORIGINAL(FN_GFX_RENDER_FRAME);
 }
 
-/* the map starts where the enlarged side panel ends */
 MOD_REPLACE(FN_GFX_LEFT_BORDER)
 {
     left_border = (int)ARG(1);
-    WD(ESP + 8, (uint32_t)ui_scaled(left_border));
+    WD(ESP + 8, map_left(left_border));
     MOD_ORIGINAL(FN_GFX_LEFT_BORDER);
 }
 

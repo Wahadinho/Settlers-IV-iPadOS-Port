@@ -18,6 +18,7 @@
     {"at": "0x4eb2d4", "targets": ["0x4eb381"], "why": "patches/s4/intro.c: queue none of the startup videos (both logos and S4.bik)"},
     {"at": "0x4ec3ec", "targets": [], "why": "patches/s4/objects.c: objects on the card whenever the landscape is"},
     {"at": "0x4c6333", "targets": [], "why": "patches/s4/display.c: the graphics panel rebuilt in a copy of the GUI set"},
-    {"at": "0x565446", "targets": ["0x565a75", "0x565737", "0x5657ba", "0x5655b8"], "why": "patches/s4/display.c: the rebuilt graphics panel's clicks"}
+    {"at": "0x565446", "targets": ["0x565a75", "0x565737", "0x5657ba", "0x5655b8"], "why": "patches/s4/display.c: the rebuilt graphics panel's clicks"},
+    {"at": "0x561570", "targets": ["0x56161c", "0x561576"], "why": "patches/s4/panel.c: the side panel opens a box only where it fits whole"}
   ]
 }

@@ -9,3 +9,4 @@
 - [wheel zoom in steps](decision-wheel-zoom.md): fixed levels around the pointer; gliding was tried and rejected
 - [owner answers issues](feedback-github-issues.md): never comment on GitHub issues or PRs
 - [UI scale](decision-ui-scale.md): whole GUI, one setting in ReSettlered IV's menu
+- [side panel](decision-side-panel.md): only whole boxes, map under and below the panel; the grown small-view box is gone

@@ -2,7 +2,7 @@
 
 How the game is drawn on a modern screen: the render mix, the rebuilt
 graphics panel with its sizes and display modes, the interface size and
-the strip below the side panel. Addresses and formats are in `docs/game-notes.md` (Graphics
+the side panel at any height. Addresses and formats are in `docs/game-notes.md` (Graphics
 start, Graphics options, Menu pictures); what is open is in
 [roadmap.md](roadmap.md), milestone 9.
 
@@ -27,8 +27,12 @@ without them the game breaks on a modern screen.
 - A new data folder starts in mode 3, so the monitor's mode counts from
   the first map; the game alone would start it at 800x600.
 - The rest applies at once as in the original.
-- Above 1024 lines the side panel's last box, the one with the small view,
-  grows to the screen's bottom, and the view with it.
+- The side panel opens only the boxes that fit whole, at any height and
+  interface size, as the original does at 800x600 and 1024x768
+  (`whole_panel`). The rest of the GUI keeps the chosen size.
+- The map goes on under the side panel and below its last box, as in the
+  History Edition (`map_under_panel`). Off, the strip below line 1024
+  stays black as in the original.
 - The in-game GUI can be drawn larger, 100 to 200 %, while the map stays
   at the screen's size. One scale for panel, windows and text, set in
   ReSettlered IV's Settings, not in the game's graphics panel.
@@ -144,6 +148,10 @@ Graphics options. `modern_display` has four parts:
   quality and filtering are the game's own. Apply saves the choice and,
   for a new size, goes on as the mode 3 radio (0x5655b8).
 
+GuiEngine keeps a pointer to the set and copies nothing, so the patch
+frees its copy of the last map once GuiEngine has the next one (at the
+next `OpenDialog`, with `guest_free` from `runtime/mem.c`).
+
 What each repurposed control was:
 
 | Control | Original | Now |
@@ -166,53 +174,44 @@ smaller by that factor, and GfxEngine enlarges what they draw.
 | The game's GUI (boxes, message window) | its screen rectangle (event 0x272 to `f_0055f860`) divided by the scale |
 | GuiEngine's tooltips | `GetOutputWidth` and `GetOutputHeight` divided, for GuiEngine's own calls |
 | GUI surfaces | clipped to the smaller screen (`f_18c08920`), their destination rectangles enlarged; surfaces that start off it are skipped (`f_18c08560`) |
-| Minimap picture, small view, left border of the map | their rectangles and the width enlarged |
+| Minimap picture, small view, left border of the map | their rectangles and the width enlarged; the border is 0 with `map_under_panel` |
 | Pointer | divided for GuiEngine's events (0x18804b60) and for the map handler's minimap test (`f_004c6690`); the map gets it as it is |
 
 The scale in force is the setting, capped so that the smaller screen is at
 least 800x600, the game's smallest layout: 180 % at 1920x1080, 128 % at
 1024x768, 100 % in the menus. 200 % needs 1600x1200.
 
-### The strip below the side panel
+### The side panel at any height
 
-The side panel is a column of dialogs that ends at line 1024, and the
-landscape starts right of it, so above 1024 lines a strip stayed black.
-`display.c` lets the column's last box, the one with the small view
-(dialog 2 at 0,768 210x256 in the Romans' set), grow to the screen's
-bottom. GuiEngine draws a picture only at its size or smaller
-(`docs/game-notes.md`, GUI sets, dialogs and GUI surfaces), so the box
-keeps its dialog and picture and the patch puts the lines together:
+The side panel is a column of dialogs at the left edge, in the Romans'
+set: the minimap with the icons and tab rows down to line 250, the menu
+box to 600, the statistics box (dialog 1 at 0,600 210x168) to 768 and the
+box with the small view (dialog 2 at 0,768 210x256) to 1024. The game
+opens the last two by the height its GUI sees, above 600 and above 768
+lines (`f_00561430`, `docs/game-notes.md`), so any height between 600,
+768 and 1024 cut the lowest box off: 1600x900, 1280x720, and 1920x1080 at
+125, 150 or 175 %.
 
-- A filler dialog continues the box below line 1024, as wide as the
-  column, with a plain background and a dialog type (and so a GUI
-  surface number) no dialog of the set has, 9 in the Romans' set. It
-  opens right after the game opens the box (`OpenDialog` 0x188039f0
-  replaced), as high as the screen needs; its callback is 0x41cf20, a
-  game function that only returns true.
-- When GuiEngine drew the box whole (`f_18803c70` with its type,
-  replaced), the patch saves its lines. From the view's last line on, the
-  box's surface and then the filler's get the frame's sides: the lines
-  from a starting line to the view's end, repeated, the starting line
-  chosen where the line above it looks most like the view's last line
-  outside the view, so the seam hardly shows (as ReSettlered II widens
-  its frame). The frame's bottom (16 lines) goes to the screen's bottom.
-- The small view (`EnableCameraWindow` 0x18c07d10, replaced) gets the
-  same number of lines more, with GfxEngine's limit of 256 lines raised
-  for that call. After a size change the box is drawn whole again and
-  the patch asks for the view again with the game's values.
-- Apply sets the filler's height for the new size before GfxEngine is
-  made again; GuiEngine then makes the surfaces again from the dialogs.
-  Writing into a surface never goes past the lines GfxEngine's rectangle
-  for it has (0x18c40a68), which can still be the fixed size for a moment.
-- In a game GfxEngine has the filler's surface already at a fixed size
-  (210x256 for number 9) and `CreateGuiSurface` only moves it. For the
-  filler's number in the patch's set, `CreateGuiSurface` (replaced) frees
-  that surface and makes it at the filler's size, with GfxEngine's "GUI
-  only" byte set meanwhile the way `f_18c08a40` does it.
+- `whole_panel` (`patches/s4/panel.c`, a hook at 0x561570 after the first
+  test) gives both tests the height of the last box that fits whole: 600
+  below 768 lines, 768 below 1024. The message window keeps the real
+  height, which the game saved before (`[esp+0x70]`). The game never
+  turns the small view off and GfxEngine draws it while its width is
+  above 0, so the patch sets that width to 0 whenever the box with the
+  view stays closed; the box's callback (0x55f340) asks for the view
+  again when it opens.
+- `map_under_panel` (`patches/s4/uiscale.c`) sets GfxEngine's left GUI
+  border to 0 instead of the panel's width (212, enlarged by the
+  interface size). The border only clips the landscape: the map is drawn
+  at the same place either way, and a click picks the same point. The
+  panel's surfaces are blitted over the map as before, and below the
+  column the map shows.
 
-GuiEngine keeps a pointer to the set and copies nothing, so the patch
-frees its copy of the last map once GuiEngine has the next one (at the
-next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
+| Height the GUI sees | Boxes open | Examples |
+|---|---|---|
+| 1024 and more | all, the column ends at 1024 | 1920x1080 at 100 % |
+| 768 to 1023 | down to the statistics, the column ends at 768 | 1600x900, 1920x1080 at 125 % |
+| 600 to 767 | down to the menu box, the column ends at 600 | 1280x720, 1920x1080 at 150 to 180 % |
 
 ### Settings
 
@@ -221,6 +220,7 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
 | `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 is the monitor's own mode (1024x768 headless) |
 | `settings.ini` | `display_mode` | 0 fullscreen, 1 borderless, 2 window; unset, the window as before |
 | `settings.ini` | `ui_scale` | the in-game GUI in percent; unset, 100 |
+| `settings.ini` | `whole_panel`, `map_under_panel` | 1 (unset): only whole boxes, the map under the panel; 0: as in the original |
 | `Config/GameSettings.cfg` | `Screenmode` | 3 in a new folder and after Apply |
 
 ## Testing
@@ -252,9 +252,16 @@ next `OpenDialog`). `guest_free` in `runtime/mem.c` is new for it.
   1280x720 writes both keys and logs one `SetDisplayMode` for the new
   size; the log has four `display mode` lines (two menus, the map, the
   new size), not hundreds. 1024x768 also applies at once.
-- The strip: `--set display_width=1920 --set display_height=1080` (or
-  2560x1440, 3840x2160) after the free game chain and `--exit-after
-  50000 --screenshot`; look at the bottom left. Two maps in one run: end
+- The side panel: `--set display_width=... --set display_height=...`
+  (1280x720, 1600x900, 1920x1080, 2560x1440, 3840x2160) and `--set
+  ui_scale=...` after the free game chain and `--exit-after 50000
+  --screenshot`; the column ends with a whole box and the map goes on
+  below it, with no small view over the map. A size change at once:
+  1920x1080, then the panel's 1024x768 row (`--click 48000:22,20 --click
+  51000:25,228 --click 54000:38,311 --click 56000:45,572`, `--exit-after
+  70000`) closes the box with the small view. `--click 42000:1387,850` at
+  2560x1440 selects the large tower with either value of
+  `map_under_panel`. Two maps in one run: end
   the game (`--click 48000:22,60 --click 51000:180,228 --click
   54000:55,437`, the statistics' gem `--click 60000:612,548`), then the
   free game chain again from 64000.

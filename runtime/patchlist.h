@@ -13,6 +13,8 @@ typedef enum {
     P_MIDDLE_SCROLL,
     P_SKIP_INTRO,
     P_WHEEL_ZOOM,
+    P_WHOLE_PANEL,
+    P_MAP_UNDER_PANEL,
     P_COUNT
 } PatchId;
 
@@ -52,6 +54,13 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* the game's wheel zoom in fixed levels from 50 to 200 %, around the pointer
      * (patches/s4/zoom.c) */
     [P_WHEEL_ZOOM] = {"wheel_zoom", 1, PATCH_COMFORT},
+    /* the side panel opens a box only where the screen holds it whole, at any height and
+     * interface size; the game's own tests cut boxes off between 600, 768 and 1024 lines
+     * (patches/s4/panel.c) */
+    [P_WHOLE_PANEL] = {"whole_panel", 1, PATCH_COMFORT},
+    /* the map also under and below the side panel, which ends at line 1024; off, the strip
+     * below it stays black (patches/s4/uiscale.c) */
+    [P_MAP_UNDER_PANEL] = {"map_under_panel", 1, PATCH_COMFORT},
 };
 
 /* The chosen size (0, the game's own mode) and how it is shown (patches/s4/display.c,

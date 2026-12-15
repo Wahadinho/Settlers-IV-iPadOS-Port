@@ -91,6 +91,13 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_WHEEL_ZOOM_HINT] = "The mouse wheel zooms the map in six steps from 50 to "
         "200 %, around the pointer. The original zooms in small steps around a "
         "fixed point of the view.",
+    [T_PATCH_WHOLE_PANEL] = "Whole side panel",
+    [T_PATCH_WHOLE_PANEL_HINT] = "The side panel shows only the boxes that fit on the "
+        "screen whole, at any resolution and interface size. The original cuts the "
+        "lowest box off between 600, 768 and 1024 lines.",
+    [T_PATCH_MAP_UNDER_PANEL] = "Map below the side panel",
+    [T_PATCH_MAP_UNDER_PANEL_HINT] = "The map goes on under the side panel and below "
+        "its last box. The original leaves the strip below the panel black.",
     [T_TOOLS_TEXT] = "The game folder, the translation and ReSettlered IV's folders.",
     [T_CHANGE_FOLDER] = "Choose another game folder…",
     [T_UNPACK_INSTALLER] = "Unpack a GOG installer…",
