@@ -245,7 +245,7 @@ lines (`f_00561430`, `docs/game-notes.md`), so any height between 600,
 |---|---|---|
 | `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 is the monitor's own mode (1024x768 headless) |
 | `settings.ini` | `display_mode` | 0 fullscreen, 1 borderless, 2 window; unset, the window as before |
-| `settings.ini` | `ui_scale` | the in-game GUI in percent; unset, 100 |
+| `settings.ini` | `ui_scale` | the in-game GUI in percent, default 200 on Android and 100 elsewhere |
 | `settings.ini` | `sharp_scaling` | 1 (unset): enlarged GUI as sharp bilinear; 0: nearest |
 | `settings.ini` | `whole_panel` | 1 (unset): only whole boxes; 0: as in the original |
 | `settings.ini` | `map_under_panel` | 1 (unset): the map under the panel; 0: as in the original |

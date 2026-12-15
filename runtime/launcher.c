@@ -9,6 +9,9 @@
 #include <SDL3/SDL.h>
 
 #include "../recomp/recomp.h"
+#ifdef __ANDROID__
+#include "android.h"
+#endif
 #include "host.h"
 #include "inno.h"
 #include "launcher.h"
@@ -33,6 +36,10 @@ typedef enum {
 static Page page;
 static bool first_start;
 static char data_dir[1100], game_path[2048], gen_path[1200];
+#ifdef __ANDROID__
+static char stage[1200], previous[1200];
+static bool importing;
+#endif
 static char unpack_path[1200];    /* where a GOG installer is unpacked to */
 /* a copy another launcher installed, offered at the first start */
 static char found_path[2048];
@@ -254,11 +261,13 @@ static void check_downgrade(void)
     modal.detail[0] = 0;
 }
 
+#ifndef __ANDROID__
 static void open_path(const char *path)
 {
     if (!shell_open_path(path))
         show_error(tr(T_ERROR), SDL_GetError());
 }
+#endif
 
 bool launcher_is_game_folder(const char *dir)
 {
@@ -275,6 +284,7 @@ static struct {
     SDL_Thread *thread;
     SDL_AtomicInt finished, compiling, unpacking, unpacked_mb, unpack_mb;
     bool ok, play_after, translate, hot_failed;
+    bool temporary;
     bool unpack, unpacked;      /* the installer in setup first, into unpack_path */
     Page back;
     char err[1400];
@@ -296,11 +306,24 @@ static int SDLCALL worker(void *data)
 {
     (void)data;
     const char *game = game_path;
+#ifdef __ANDROID__
+    if (importing)
+        game = stage;
+#endif
     if (work.unpack) {
         SDL_SetAtomicInt(&work.unpacking, 1);
+#ifdef __ANDROID__
+        if (!remove_tree(stage) || !SDL_CreateDirectory(stage))
+            snprintf(work.err, sizeof work.err, "%s", SDL_GetError());
+        else
+            work.unpacked = inno_unpack(work.setup, stage, unpack_progress, work.err, sizeof work.err);
+        if (work.temporary)
+            remove(work.setup);
+#else
         work.unpacked = inno_unpack(work.setup, unpack_path, unpack_progress, work.err, sizeof work.err);
-        SDL_SetAtomicInt(&work.unpacking, 0);
         game = unpack_path;
+#endif
+        SDL_SetAtomicInt(&work.unpacking, 0);
     }
     work.ok = (!work.unpack || work.unpacked) &&
               (!work.translate || module_translate(game, gen_path, work.err, sizeof work.err));
@@ -308,6 +331,23 @@ static int SDLCALL worker(void *data)
         SDL_SetAtomicInt(&work.compiling, 1);
         work.hot_failed = !module_build_hot(gen_path, work.err, sizeof work.err);
     }
+#ifdef __ANDROID__
+    /* Keep a working copy until the new modules pass their hash checks. */
+    if (importing && work.ok) {
+        bool had_game = SDL_GetPathInfo(unpack_path, NULL);
+        work.ok = remove_tree(previous) && (!had_game || SDL_RenamePath(unpack_path, previous)) &&
+                  SDL_RenamePath(stage, unpack_path);
+        if (!work.ok) {
+            snprintf(work.err, sizeof work.err, "%s", SDL_GetError());
+            if (had_game && !SDL_GetPathInfo(unpack_path, NULL))
+                SDL_RenamePath(previous, unpack_path);
+        } else {
+            remove_tree(previous);
+        }
+    }
+    if (importing && !work.ok)
+        remove_tree(stage);
+#endif
     SDL_SetAtomicInt(&work.finished, 1);
     return 0;
 }
@@ -366,6 +406,17 @@ static void poll_work(void)
     page = work.back;
     bool unpack = work.unpack;
     work.unpack = false;        /* start_work's other callers translate the game folder as it is */
+#ifdef __ANDROID__
+    if (importing) {
+        importing = false;
+        if (!work.ok) {
+            page = first_start ? PAGE_WELCOME : PAGE_TOOLS;
+            show_error(tr(unpack && !work.unpacked ? T_UNPACK_FAILED : T_TRANSLATE_FAILED), work.err);
+            return;
+        }
+        use_game_folder(unpack_path);
+    }
+#else
     if (unpack && work.unpacked) {
         rt_log("launcher: unpacked the installer");
         use_game_folder(unpack_path);
@@ -375,6 +426,7 @@ static void poll_work(void)
         show_error(tr(T_UNPACK_FAILED), work.err);
         return;
     }
+#endif
     if (!work.ok) {
         show_error(tr(T_TRANSLATE_FAILED), work.err);
         return;
@@ -394,11 +446,24 @@ static struct {
     bool open, answered, chosen;
     bool installer;             /* a file, GOG's installer, not a folder */
     char path[2048];
+    char error[512];
 } dialog;
 
 static char script_answer[2048];
 static bool answer_pending;
 
+#ifdef __ANDROID__
+void android_selected(const char *path, const char *error)
+{
+    SDL_LockMutex(dialog.lock);
+    snprintf(dialog.error, sizeof dialog.error, "%s", error ? error : "");
+    snprintf(dialog.path, sizeof dialog.path, "%s", path ? path : "");
+    work.temporary = path && dialog.installer;
+    dialog.chosen = path != NULL;
+    dialog.answered = true;
+    SDL_UnlockMutex(dialog.lock);
+}
+#else
 /* may come on another thread */
 static void SDLCALL dialog_answer(void *data, const char *const *files, int filter)
 {
@@ -415,12 +480,16 @@ static void SDLCALL dialog_answer(void *data, const char *const *files, int filt
     SDL_UnlockMutex(dialog.lock);
 }
 
+#endif
+
 static void open_dialog(bool installer)
 {
     SDL_LockMutex(dialog.lock);
     dialog.open = true;
     dialog.installer = installer;
     dialog.answered = dialog.chosen = false;
+    dialog.error[0] = 0;
+    work.temporary = false;
     if (answer_pending) {
         snprintf(dialog.path, sizeof dialog.path, "%s", script_answer);
         dialog.answered = dialog.chosen = true;
@@ -430,6 +499,9 @@ static void open_dialog(bool installer)
     SDL_UnlockMutex(dialog.lock);
     if (answered)
         return;
+#ifdef __ANDROID__
+    android_pick(installer, stage);
+#else
     if (installer) {
         /* SDL keeps the filters until it answers */
         static SDL_DialogFileFilter filter;
@@ -439,6 +511,7 @@ static void open_dialog(bool installer)
     } else {
         SDL_ShowOpenFolderDialog(dialog_answer, NULL, ui_window(), game_path[0] ? game_path : NULL, false);
     }
+#endif
 }
 
 static void poll_dialog(void)
@@ -450,6 +523,22 @@ static void poll_dialog(void)
     if (done)
         dialog.open = false;
     SDL_UnlockMutex(dialog.lock);
+#ifdef __ANDROID__
+    if (done && dialog.error[0])
+        show_error(tr(T_ERROR), dialog.error);
+    if (done && chosen && (installer || !opt.script)) {
+        if (!installer && !launcher_is_game_folder(stage)) {
+            show_error(tr(T_ANDROID_INVALID), NULL);
+            remove_tree(stage);
+            return;
+        }
+        importing = true;
+        if (!installer) {
+            translate(false, PAGE_MAIN);
+            return;
+        }
+    }
+#endif
     if (!done || !chosen)
         return;
     status[0] = 0;
@@ -529,6 +618,16 @@ static struct {
     char fatal_msg[1024];       /* the runtime's fatal error */
 } child;
 
+#ifdef __ANDROID__
+static void start_game(void)
+{
+    opt.game_dir = SDL_strdup(game_path);
+    if (!opt.game_dir)
+        fatal("out of memory");
+    opt.gen_dir = gen_path;
+    opt.verbose += settings_get(SET_LOG, 0);
+}
+#else
 static void game_line(const char *s)
 {
     if (!strncmp(s, "[fatal] ", 8) && !child.fatal_msg[0])
@@ -625,6 +724,8 @@ static void poll_game(void)
         show_error(text, tr(T_SEE_LOG));
     }
 }
+
+#endif
 
 static void play(void)
 {
@@ -929,13 +1030,17 @@ static void page_welcome(bool *quit)
     char found[2400] = "";
     if (found_in)
         snprintf(found, sizeof found, tr(T_FOUND_GAME), found_in, found_path);
-    const char *choice = found[0] ? found : tr(T_WELCOME_FOLDER);
+#ifdef __ANDROID__
+    const char *welcome = tr(T_ANDROID_GAME), *choice = tr(T_ANDROID_SOURCE);
+#else
+    const char *welcome = tr(T_WELCOME_TEXT), *choice = found[0] ? found : tr(T_WELCOME_FOLDER);
+#endif
     float gap = 10, h = SCROLL_ROOM + ui_line_height(FONT_PAGE) + 16 +
-                        ui_paragraph_height(FONT_BODY, SCROLL_W, tr(T_WELCOME_TEXT)) + gap +
+                        ui_paragraph_height(FONT_BODY, SCROLL_W, welcome) + gap +
                         ui_paragraph_height(FONT_BODY, SCROLL_W, choice) + 30 + (found[0] ? 40 : 0);
     ui_ink(true);
     float y = scroll_title(scroll_at(first_top(h), h), tr(T_WELCOME_TITLE));
-    y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, tr(T_WELCOME_TEXT));
+    y += 6 + ui_paragraph(FONT_BODY, SCROLL_X, y, SCROLL_W, UI_INK, welcome);
     ui_paragraph(FONT_BODY, SCROLL_X, y + gap, SCROLL_W, UI_INK, choice);
     ui_ink(false);
     bool b = busy();
@@ -1286,12 +1391,13 @@ static void live_settings(bool in_the_game)
             video_apply_vsync();
     }
     /* the game's GUI, as far as the screen holds it (patches/s4/uiscale.c) */
-    int ui = settings_get(SET_UI_SCALE, 100);
+    int ui = settings_get(SET_UI_SCALE, DEFAULT_UI_SCALE);
     snprintf(label, sizeof label, tr(T_SET_UI_SCALE), ui);
     if (sub_button(label)) {
         settings_set(SET_UI_SCALE, ui >= 200 || ui < 100 ? 100 : ui + 25);
         say("%s", tr(T_UI_SCALE_HINT));
     }
+#ifndef __ANDROID__
     bool discord = settings_get(SET_DISCORD, 1) != 0;
     snprintf(label, sizeof label, tr(T_SET_DISCORD), tr(discord ? T_ON : T_OFF));
     if (sub_button(label)) {
@@ -1299,6 +1405,7 @@ static void live_settings(bool in_the_game)
         if (in_the_game)
             discord_set_enabled(settings_get(SET_DISCORD, 1) != 0);
     }
+#endif
     if (in_the_game) {
         /* the game reads its texts at the start: the choice counts from the next one */
         snprintf(label, sizeof label, tr(T_SET_GAME_LANGUAGE), language_name(game_language_now()));
@@ -1461,8 +1568,10 @@ static void page_patches(void)
             patch_line(i, PARCH_X, &y, PARCH_W, UI_INK);
         if (restart && row) {
             ui_paragraph(FONT_BODY, PARCH_X, y + 5, PARCH_W - 210, UI_INK_RED, tr(T_RESTART_HINT));
+#ifndef __ANDROID__
             if (ui_picture_button(PARCH_X + PARCH_W - 200, y, 200, 30, pics.bar[0], pics.bar[1], tr(T_RESTART_NOW)))
                 rt_restart();
+#endif
         }
         ui_ink(false);
         back = gem(0);
@@ -1481,9 +1590,11 @@ static void page_patches(void)
             patch_line(i, x, &y, w, UI_MUTED);
         if (in_game)
             snprintf(status, sizeof status, "%s", restart ? tr(T_RESTART_HINT) : "");
+#ifndef __ANDROID__
         if (restart && ui_button(SUB_X + (SUB_W - 220) / 2, SUB_Y + SUB_H - 30 - 78, 220, 32, tr(T_RESTART_NOW),
                                  BUTTON_BRONZE))
             rt_restart();
+#endif
         show_status(SUB_X + 40, SUB_Y + SUB_H - 110, SUB_W - 80);
         float by = SUB_Y + SUB_H - 30 - 32;
         back = ui_button(SUB_X + SUB_W / 2 - 230, by, 220, 32, tr(T_BACK), BUTTON_RED) && !busy();
@@ -1529,6 +1640,7 @@ static void page_tools(void)
         open_dialog(true);
     if (sub_button(tr(T_RETRANSLATE)))
         translate(false, PAGE_TOOLS);
+#ifndef __ANDROID__
     char path[1400];
     if (sub_button(tr(T_OPEN_SAVES))) {
         snprintf(path, sizeof path, "%s/Save", data_dir);
@@ -1541,6 +1653,7 @@ static void page_tools(void)
         snprintf(path, sizeof path, "%s/resettlered4.log", data_dir);
         open_path(path);
     }
+#endif
     if (!update_managed() && sub_button(tr(T_CHECK_UPDATES))) {
         if (update_packaged()) {
             int ch = update_channel();
@@ -1568,11 +1681,13 @@ static void draw_modal(void)
         ui_paragraph(FONT_SMALL, SCROLL_X, y + 2, SCROLL_W, UI_INK, modal.detail);
     ui_ink(false);
     float by = scroll_bottom - 46;
+#ifndef __ANDROID__
     if (!modal.notice && ui_picture_button(SCROLL_X, by, 200, 30, pics.bar[0], pics.bar[1], tr(T_OPEN_LOG_SHORT))) {
         char path[1200];
         snprintf(path, sizeof path, "%s/resettlered4.log", data_dir);
         open_path(path);
     }
+#endif
     if (ui_picture_button(SCROLL_X + SCROLL_W - 150, by, 150, 30, pics.bar[0], pics.bar[1], tr(T_OK)) ||
         ui_key(SDLK_RETURN) || ui_key(SDLK_ESCAPE))
         modal.open = false;
@@ -1587,6 +1702,12 @@ int launcher_run(int argc, char **argv)
     snprintf(data_dir, sizeof data_dir, "%s", opt.user_dir);
     snprintf(gen_path, sizeof gen_path, "%s/gen", data_dir);
     snprintf(unpack_path, sizeof unpack_path, "%s/game", data_dir);
+#ifdef __ANDROID__
+    snprintf(stage, sizeof stage, "%s/game.new", data_dir);
+    snprintf(previous, sizeof previous, "%s/game.previous", data_dir);
+    if (!SDL_GetPathInfo(unpack_path, NULL) && SDL_GetPathInfo(previous, NULL))
+        SDL_RenamePath(previous, unpack_path);
+#endif
     settings_load();
     choose_language();
     const char *g = settings_get_str(SET_GAME_DIR);
@@ -1594,8 +1715,10 @@ int launcher_run(int argc, char **argv)
         snprintf(game_path, sizeof game_path, "%s", g);
     first_start = !g || !launcher_is_game_folder(game_path);
     page = first_start ? PAGE_WELCOME : PAGE_MAIN;
+#ifndef __ANDROID__
     if (first_start && elsewhere_find_game(found_path, sizeof found_path, &found_in))
         rt_log("launcher: %s has the game in %s", found_in, found_path);
+#endif
     dialog.lock = SDL_CreateMutex();
     if (!ui_open("ReSettlered IV"))
         fatal("cannot open the launcher window: %s", SDL_GetError());
@@ -1610,7 +1733,7 @@ int launcher_run(int argc, char **argv)
         update_check(update_channel(), data_dir);
 
     bool quit = false, again = false;
-    while (!quit) {
+    while (!quit && !opt.game_dir) {
         UpdateState us = update_state();
         bool moving = work.thread || page == PAGE_TRANSLATE || opt.script || us == UPD_CHECKING ||
                       us == UPD_DOWNLOADING || us == UPD_INSTALLING;
@@ -1626,7 +1749,9 @@ int launcher_run(int argc, char **argv)
             quit = true;
         poll_dialog();
         poll_work();
+#ifndef __ANDROID__
         poll_game();
+#endif
         poll_update(&quit);
         if (child.proc)
             continue;           /* hidden while the game runs */
@@ -1635,6 +1760,15 @@ int launcher_run(int argc, char **argv)
             reload_pictures = false;
             load_pictures();
         }
+#ifdef __ANDROID__
+        if (dialog.open) {
+            ui_ink(true);
+            scroll_title(scroll(150), tr(T_COPYING));
+            ui_ink(false);
+            again = ui_end();
+            continue;
+        }
+#endif
         ui_block(window_open());
         switch (page) {
         case PAGE_WELCOME: page_welcome(&quit); break;
@@ -1664,7 +1798,7 @@ int launcher_run(int argc, char **argv)
         SDL_WaitThread(work.thread, NULL);
     free_pictures();
     ui_close();
-    return 0;
+    return opt.game_dir ? -1 : 0;
 }
 
 /* ReSettlered IV's menu in the game's window (from the main menu, patches/s4/menu.c), with its

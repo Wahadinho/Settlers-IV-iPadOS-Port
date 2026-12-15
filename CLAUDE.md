@@ -45,9 +45,8 @@ The files linked there are the project memory carried between machines
 - Missed code must be loud: a guest call or jump to an untranslated address
   or a missing import stops with the address and the import's name, so the
   config grows by evidence.
-- Code stays portable: Windows and Linux first, then macOS. Android comes
-  much later, the way ReSettlered II does it (`../ReSettlered`, its
-  `android/` and `docs/android.md`); nothing should close that door.
+- Keep Windows, Linux, macOS and Android portable. Android follows
+  ReSettlered II (`../ts2ge-recomp`). See `docs/android.md`.
 - Tests use a scratch user directory (`--user-dir` in the scratchpad), never
   the owner's real data and never the game folder: the runtime only reads
   the game directory.
@@ -113,6 +112,7 @@ On Windows everything runs in an MSYS2 UCRT64 shell. From another shell:
 make                                   # recompile the modules (when recomp/ or config/ change) and build
 build/resettlered4 -g orig --headless --user-dir $SCRATCH/user   # run until the first missing piece
 python tools/pescan.py orig            # hashes, sections, imports and exports of every PE file
+tools/android.sh                       # arm64-v8a and x86_64 APKs
 make dist                              # the package for players in dist/ (installer: docs/development.md)
 ```
 

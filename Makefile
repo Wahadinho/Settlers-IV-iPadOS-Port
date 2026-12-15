@@ -119,8 +119,11 @@ ifeq ($(strip $(SDL_LIBS)),)
 SDL_SO := $(if $(WINDOWS),,$(firstword $(wildcard /usr/lib64/libSDL3.so.0 \
     /usr/lib/x86_64-linux-gnu/libSDL3.so.0 /usr/lib/aarch64-linux-gnu/libSDL3.so.0 \
     /usr/lib/libSDL3.so.0)))
+# Android builds SDL from source. Its host tools only turn assets into C.
+ifneq ($(MAKECMDGOALS),android-assets)
 ifeq ($(SDL_SO),)
 $(error SDL3 not found: pkg-config has no sdl3 and no libSDL3.so.0 is installed)
+endif
 endif
 SDL_CFLAGS := -Ithird_party/SDL3/include
 SDL_LIBS := $(SDL_SO)
@@ -369,6 +372,9 @@ $(TCC_BIN): $(TCC_OBJS) $(FONT_OBJ) $(ICON_OBJ) $(RC_OBJ)
 $(BUILD)/third_party/libtcc.o: runtime/libtcc/libtcc.c common/compat.h $(wildcard third_party/tinycc/*.[ch])
 	@mkdir -p $(dir $@)
 	$(CC) $(OPT) $(CFLAGS) -w -Ithird_party/tinycc -c -o $@ $<
+
+.PHONY: android-assets
+android-assets: $(TCC_STAMP) $(BUILD)/fonts.c $(BUILD)/icon.c $(VERSION_H)
 
 $(TCC_STAMP): $(TCC_FILES)
 	rm -rf $(TCC_DIR)

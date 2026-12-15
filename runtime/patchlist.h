@@ -78,6 +78,11 @@ enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
 /* the in-game GUI's size in percent, 100 to 200; the map stays at the screen's own size
  * (patches/s4/uiscale.c) */
 #define SET_UI_SCALE "ui_scale"
+#ifdef __ANDROID__
+#define DEFAULT_UI_SCALE 200
+#else
+#define DEFAULT_UI_SCALE 100
+#endif
 
 /* the game's text language, an index of Txt/S4_Texts.dat<n>; unset or -1 is
  * the copy's own (patches/s4/language.c) */

@@ -7,10 +7,11 @@ stay in your local networks ([LAN games](#lan-games)).
 | When | To | What happens |
 |---|---|---|
 | The standalone launcher starts with updates enabled | `api.github.com` | checks the package's chosen channel for a new release |
-| You press **Update** | `github.com` (release downloads) | downloads the new package |
+| You press **Update** on desktop | `github.com` (release downloads) | downloads the new package |
+| You open an Android update | your browser | opens the APK download on GitHub |
 | You press a button that opens a web page (another ReSettlered project, a release's page) | your browser | opens the page |
 
-Each request carries the program's name, `ReSettlered4`, as its user
+Each request the launcher sends carries the program's name, `ReSettlered4`, as its user
 agent. GitHub sees your IP address, as with any website; its own privacy
 statement applies there.
 
@@ -25,6 +26,8 @@ the computers in the game. It looks up no names on the internet, and the
 opens nothing.
 
 ## Discord
+
+Discord integration runs on desktop only.
 
 When the Discord desktop app is running, the game sends your activity to
 it over a local connection. The activity identifies ReSettlered IV and
@@ -41,3 +44,8 @@ ReSettlered IV writes saved games, settings and logs to its local data
 folder. When you report a bug, you choose what to attach. When you use
 RecompLauncher, its save sync and reporting features can use files from
 the [managed data folder](docs/launcher.md#recomplauncher).
+
+On Android the system picker grants access to the installer or folder
+you select. The app copies the [game files](docs/android.md#import-and-storage)
+to private storage. It requests no general storage access and disables
+Android cloud backup.

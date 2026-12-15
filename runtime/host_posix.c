@@ -88,7 +88,11 @@ bool host_thread(void *(*fn)(void *), uint64_t stack_size)
 /* Coroutines are ucontext contexts with mmap'd stacks (deprecated on
  * macOS, but still working there). */
 struct HostCoro {
+#ifdef __ANDROID__
+    void *sp;
+#else
     ucontext_t ctx;
+#endif
     void (*fn)(void *);
     void *arg;
     void *stack;
@@ -125,11 +129,23 @@ HostCoro *host_coro_new(void (*fn)(void *), void *arg, uint64_t stack_size)
     c->arg = arg;
     c->stack = stack;
     c->stack_size = stack_size;
+#ifdef __ANDROID__
+    /* Bionic has no makecontext. Match the saved frame in android/app/switch.S. */
+    uintptr_t *top = (uintptr_t *)((char *)stack + stack_size);
+#ifdef __aarch64__
+    c->sp = top - 20;
+    top[-1] = (uintptr_t)coro_entry;
+#else
+    c->sp = top - 8;
+    top[-2] = (uintptr_t)coro_entry;
+#endif
+#else
     getcontext(&c->ctx);
     c->ctx.uc_stack.ss_sp = stack;
     c->ctx.uc_stack.ss_size = stack_size;
     c->ctx.uc_link = NULL;
     makecontext(&c->ctx, coro_entry, 0);
+#endif
     return c;
 }
 
@@ -137,7 +153,12 @@ void host_coro_switch(HostCoro *to)
 {
     HostCoro *from = coro_current;
     coro_current = to;
+#ifdef __ANDROID__
+    extern void s4r_switch(void **save, void *next);
+    s4r_switch(&from->sp, to->sp);
+#else
     swapcontext(&from->ctx, &to->ctx);
+#endif
 }
 
 void host_coro_free(HostCoro *c)

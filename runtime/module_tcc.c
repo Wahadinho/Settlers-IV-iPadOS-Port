@@ -9,6 +9,10 @@
 
 #include "../recomp/recomp.h"
 #include "../third_party/tinycc/libtcc.h"
+#ifdef __ANDROID__
+#include "android.h"
+#include <sys/stat.h>
+#endif
 #include "host.h"
 #include "launcher.h"
 #include "mod.h"
@@ -127,6 +131,11 @@ static void rc_fatal_to_runtime(const char *msg)
 
 void module_init(int argc, char **argv)
 {
+#ifdef __ANDROID__
+    self = "files.txt";
+    rc_fatal_handler = rc_fatal_to_runtime;
+    return;
+#else
     self = argv[0];
     if (argc != 4 || strcmp(argv[1], "--translate")) {
         rc_fatal_handler = rc_fatal_to_runtime;
@@ -139,6 +148,7 @@ void module_init(int argc, char **argv)
     recomp_run(argv[2], argv[3], config);
     fflush(stdout);
     exit(0);
+#endif
 }
 
 /* What gen/ was made from. A revision with "+" may hide another recompiler under
@@ -189,6 +199,15 @@ int module_translate_progress(int *total)
     return SDL_GetAtomicInt(&translate_done);
 }
 
+static void translation_line(const char *line)
+{
+    unsigned mods;
+    if (sscanf(line, "translating %u modules", &mods) == 1)
+        SDL_SetAtomicInt(&translate_total, (int)mods);
+    else if (strstr(line, " functions, ") && strstr(line, " jump tables"))
+        SDL_AddAtomicInt(&translate_done, 1);
+}
+
 bool module_translate(const char *game, const char *gen_dir, char *err, size_t errsz)
 {
     char path[2048], stamp[256];
@@ -201,6 +220,15 @@ bool module_translate(const char *game, const char *gen_dir, char *err, size_t e
     remove(path);
     source_stamp(game, stamp, sizeof stamp);
     uint64_t t0 = host_time_us();
+    SDL_SetAtomicInt(&translate_done, 0);
+    SDL_SetAtomicInt(&translate_total, 0);
+#ifdef __ANDROID__
+    char tool[1100];
+    snprintf(tool, sizeof tool, "%s/librecomp.so", android_lib_dir);
+    const char *args[] = {tool, game, gen_dir, "tcc/config", NULL};
+    if (!android_run(args, translation_line, err, errsz))
+        return false;
+#else
     const char *args[] = {self, "--translate", game, gen_dir, NULL};
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
@@ -214,8 +242,6 @@ bool module_translate(const char *game, const char *gen_dir, char *err, size_t e
     }
     /* every line goes to the log as it comes, each module's line moves the bar, and the
      * last line says what went wrong */
-    SDL_SetAtomicInt(&translate_done, 0);
-    SDL_SetAtomicInt(&translate_total, 0);
     SDL_IOStream *pipe = SDL_GetProcessOutput(proc);
     char buf[4096], line[1024], last[1024] = "";
     size_t len = 0, got;
@@ -239,11 +265,7 @@ bool module_translate(const char *game, const char *gen_dir, char *err, size_t e
             len = 0;
             rt_log("translate: %s", line);
             snprintf(last, sizeof last, "%s", line);
-            unsigned mods;
-            if (sscanf(line, "translating %u modules", &mods) == 1)
-                SDL_SetAtomicInt(&translate_total, (int)mods);
-            else if (strstr(line, " functions, ") && strstr(line, " jump tables"))
-                SDL_AddAtomicInt(&translate_done, 1);
+            translation_line(line);
         }
     }
     int code = -1;
@@ -253,6 +275,7 @@ bool module_translate(const char *game, const char *gen_dir, char *err, size_t e
         snprintf(err, errsz, "translating the game in %s failed: %s", game, last[0] ? last : "no message");
         return false;
     }
+#endif
     char pending[2080];
     snprintf(pending, sizeof pending, "%s.new", path);
     if (!SDL_SaveFile(pending, stamp, strlen(stamp)) || !SDL_RenamePath(pending, path)) {
@@ -367,6 +390,13 @@ static GuestFn hot_fn(const HotModule *hot, uint32_t addr)
 /* the compiler the package brings for the hot module, in the folder of its name: gcc, or
  * clang with lld on macOS and where MSYS2 has no gcc, as on arm64 Windows
  * (tools/gcc-bundle.sh, tools/clang-bundle.sh) */
+#ifdef __ANDROID__
+static const char *compiler_here(char *bin, size_t n)
+{
+    snprintf(bin, n, "%s/", android_lib_dir);
+    return "clang";
+}
+#else
 #ifdef __APPLE__
 static const char *const compilers[] = {"clang"};
 #elif defined(_WIN32)
@@ -388,6 +418,8 @@ static const char *compiler_here(char *bin, size_t n)
     }
     return NULL;
 }
+
+#endif
 
 bool module_hot_wanted(const char *gen)
 {
@@ -423,6 +455,9 @@ const char *module_hot_compiler(void)
 /* Runs a program to its end; its output goes to the log, the last line into err. */
 static bool run(const char *const *args, char *err, size_t errsz)
 {
+#ifdef __ANDROID__
+    return android_run(args, NULL, err, errsz);
+#else
     size_t n = 0;
     int code = -1;
 #ifdef _WIN32
@@ -484,6 +519,7 @@ static bool run(const char *const *args, char *err, size_t errsz)
     SDL_free(out);
 #endif
     return code == 0;
+#endif
 }
 
 typedef struct {
@@ -500,7 +536,11 @@ static int SDLCALL compile_files(void *data)
     HotJob *j = data;
     for (int i; !SDL_GetAtomicInt(&j->failed) && (i = SDL_AddAtomicInt(&j->next, 1)) < j->nfiles;) {
         char cc[1200], b[1200], inc[1200], rt[1200], hot[2048], src[2048], obj[2048];
+#ifdef __ANDROID__
+        snprintf(cc, sizeof cc, "%slibclang.so", j->bin);
+#else
         snprintf(cc, sizeof cc, "%s%s" EXE_SUFFIX, j->bin, j->cc);
+#endif
         snprintf(b, sizeof b, "-B%s", j->bin);
         snprintf(inc, sizeof inc, "%s/include", j->tcc);
         snprintf(rt, sizeof rt, "-I%s/runtime", j->tcc);
@@ -514,6 +554,14 @@ static int SDLCALL compile_files(void *data)
                               "-fwrapv", "-w", "-DS4R_HOT_MODULE", gen_inc, hot, rt,
 #ifndef _WIN32
                               "-fPIC",
+#ifdef __ANDROID__
+                              "-fno-stack-protector",
+#ifdef __aarch64__
+                              "--target=aarch64-linux-android29",
+#else
+                              "--target=x86_64-linux-android29",
+#endif
+#endif
 #endif
 #ifdef __APPLE__
                               /* no SDK: every Mac compiles alike, with or without Apple's tools */
@@ -576,7 +624,9 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
         snprintf(err, errsz, "no compiler for the hot module in %s", SDL_GetBasePath());
         return false;
     }
+#ifndef __ANDROID__
     bool clang = !strcmp(cc_name, "clang");
+#endif
     snprintf(tcc, sizeof tcc, "%stcc", SDL_GetBasePath());
     snprintf(dir, sizeof dir, "%s/hot", gen);
     snprintf(obj, sizeof obj, "%s/hot/obj", gen);
@@ -599,6 +649,10 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
     SDL_SetAtomicInt(&hot_done, 0);
     /* three quarters of the cores, so the machine stays usable meanwhile */
     int jobs = SDL_GetNumLogicalCPUCores() * 3 / 4;
+#ifdef __ANDROID__
+    /* Limit simultaneous LLVM working sets on phones. */
+    jobs = SDL_min(jobs, 4);
+#endif
     jobs = jobs < 1 ? 1 : jobs > j.nfiles ? j.nfiles : jobs;
     j.lock = SDL_CreateMutex();
     SDL_Thread *threads[64];
@@ -616,10 +670,24 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
     snprintf(tmp, sizeof tmp, "%s.new", out);
     const char **args = calloc((size_t)j.nfiles + 16, sizeof *args);
     char **objs = calloc((size_t)j.nfiles, sizeof *objs);
+    int na = 0;
+#ifdef __ANDROID__
+    char lld[1200], runtime[1200];
+    snprintf(lld, sizeof lld, "%sliblld.so", bin);
+    snprintf(runtime, sizeof runtime, "%slibmain.so", bin);
+    args[na++] = lld;
+    args[na++] = "-flavor";
+    args[na++] = "gnu";
+    args[na++] = "-shared";
+    args[na++] = "-Bsymbolic";
+    args[na++] = "-z";
+    args[na++] = "max-page-size=16384";
+    args[na++] = "--allow-shlib-undefined";
+    args[na++] = runtime;
+#else
     char cc[1200], b[1200];
     snprintf(cc, sizeof cc, "%s%s" EXE_SUFFIX, bin, cc_name);
     snprintf(b, sizeof b, "-B%s", bin);
-    int na = 0;
     args[na++] = cc;
     args[na++] = b;
     args[na++] = "-nostdlib";
@@ -647,6 +715,7 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
 #endif
 #ifdef _WIN32
     args[na++] = "-Wl,-e,DllMainCRTStartup";
+#endif
 #endif
     args[na++] = "-o";
     args[na++] = tmp;
@@ -683,6 +752,12 @@ bool module_build_hot(const char *gen, char *err, size_t errsz)
 #endif
     args[na] = NULL;
     ok = ok && run(args, err, errsz);
+#ifdef __ANDROID__
+    if (ok && chmod(tmp, 0400)) {
+        snprintf(err, errsz, "cannot make the hot module read-only");
+        ok = false;
+    }
+#endif
     for (int i = 0; i < j.nfiles; i++) {
         free(objs[i]);
         SDL_free(j.files[i]);
@@ -723,6 +798,9 @@ void module_load(void)
     tcc_set_lib_path(s, base);
     tcc_set_options(s, "-nostdinc -nostdlib -w");
     tcc_set_output_type(s, TCC_OUTPUT_MEMORY);
+#ifdef __ANDROID__
+    tcc_define_symbol(s, "__ANDROID__", "1");
+#endif
     snprintf(path, sizeof path, "%s/include", base);
     tcc_add_sysinclude_path(s, path);
     snprintf(path, sizeof path, "%s/runtime", base);

@@ -22,7 +22,10 @@ static inline uint8_t *MEM_PTR(uint32_t a) { return rt_mem_pages[a >> 16] + (a &
 
 /* Where the guest's 4 GiB live in the host's address space, free on x86-64 and ARM64
  * hosts alike: 4 TiB up on Windows, which has only 8 TiB before 8.1, else 16 TiB. */
-#ifdef _WIN32
+#if defined(__ANDROID__) && defined(__aarch64__)
+/* Some arm64 phones have a 39-bit user address space. */
+#define MEMBASE 0x1000000000ULL
+#elif defined(_WIN32)
 #define MEMBASE 0x40000000000ULL
 #else
 #define MEMBASE 0x100000000000ULL

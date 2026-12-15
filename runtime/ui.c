@@ -354,7 +354,11 @@ bool ui_open(const char *title)
     if (cs <= 0)
         cs = 1;
     window = SDL_CreateWindow(title, (int)(UI_W * cs), (int)(UI_H * cs),
+#ifdef __ANDROID__
+                              SDL_WINDOW_FULLSCREEN);
+#else
                               SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE);
+#endif
     if (!window) {
         rt_log("SDL_CreateWindow: %s", SDL_GetError());
         return false;
@@ -373,7 +377,9 @@ bool ui_open(const char *title)
     }
     SDL_SetRenderVSync(renderer, 1);
     setup();
+#ifndef __ANDROID__
     video_window_icon(window);
+#endif
     SDL_ShowWindow(window);
     return true;
 }
@@ -456,6 +462,10 @@ void ui_event(const SDL_Event *e)
         break;
     case SDL_EVENT_KEY_DOWN: {
         SDL_Keycode k = e->key.key;
+#ifdef __ANDROID__
+        if (k == SDLK_AC_BACK)
+            k = SDLK_ESCAPE;
+#endif
         if (k == SDLK_TAB && last_nbuttons > 0) {
             bool back = e->key.mod & SDL_KMOD_SHIFT;
             if (!show_focus && focus >= 0)

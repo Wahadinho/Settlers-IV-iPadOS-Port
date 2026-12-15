@@ -4,7 +4,12 @@
 #include <string.h>
 
 #include <SDL3/SDL.h>
+#ifdef __ANDROID__
+#include <android/log.h>
+#include "android.h"
+#else
 #define SDL_MAIN_HANDLED
+#endif
 #include <SDL3/SDL_main.h>
 
 #include "host.h"
@@ -18,6 +23,10 @@ static char log_name[1100];
 
 static void log_line(FILE *f, const char *tag, const char *msg)
 {
+#ifdef __ANDROID__
+    if (f == stderr)
+        __android_log_print(ANDROID_LOG_INFO, "ReSettlered4", "[%s] %s", tag, msg);
+#endif
     fprintf(f, "[%s] %s\n", tag, msg);
     fflush(f);
 }
@@ -59,6 +68,7 @@ void fatal(const char *fmt, ...)
     exit(2);
 }
 
+#ifndef __ANDROID__
 static void fault_report(uint64_t a, uint64_t pc, int sig)
 {
     /* code no module holds is what TinyCC compiled */
@@ -74,6 +84,8 @@ static void fault_report(uint64_t a, uint64_t pc, int sig)
     fatal("host fault (signal %d) at 0x%llx, host code at 0x%llx (%s)", sig, (unsigned long long)a,
           (unsigned long long)pc, code);
 }
+
+#endif
 
 static void usage(void)
 {
@@ -153,6 +165,9 @@ void rt_restart(void)
 static int run(int argc, char **argv)
 {
     opt.argv = argv;
+#ifdef __ANDROID__
+    android_init();
+#endif
     module_init(argc, argv);
     const char *log_path = NULL;
     bool prepare = false;
@@ -259,7 +274,8 @@ static int run(int argc, char **argv)
             if (code >= 0)
                 exit(code);
         }
-        opt.game_dir = ".";
+        if (!opt.game_dir)
+            opt.game_dir = ".";
     }
 
     /* ExitProcess ends in exit() */
@@ -267,10 +283,15 @@ static int run(int argc, char **argv)
     module_prepare();
     module_load();
     mem_init();
+#ifndef __ANDROID__
+    /* ART uses SIGSEGV for Java null checks. */
     host_fault_handler(fault_report);
+#endif
     load_modules();
     settings_load();
+#ifndef __ANDROID__
     discord_init();
+#endif
     mods_init();
     run_dll_mains();
     run_entry();

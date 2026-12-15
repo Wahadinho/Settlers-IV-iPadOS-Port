@@ -491,7 +491,8 @@ activity fields and switch, see [Privacy](../PRIVACY.md#discord).
 
 Cooperative guest threads (`thread.c`): each guest
 thread runs on a host coroutine of the one host thread (`host.h`:
-Windows fibers, `ucontext` elsewhere), with its own CPU state, shadow
+Windows fibers, [native stack switches on Android](android.md),
+`ucontext` on Linux and macOS), with its own CPU state, shadow
 stack (`rt_shadow` is a pointer the switch swaps), guest stack and TEB
 (SEH chain, TLS slots, last error; `current_teb()` follows the FS base).
 Only one runs at a time, so neither guest memory nor the runtime needs

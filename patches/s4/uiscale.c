@@ -11,7 +11,7 @@ static int left_border = -1;    /* as GuiEngine asked for it */
 
 int ui_percent_for(int w, int h)
 {
-    int want = settings_get(SET_UI_SCALE, 100);
+    int want = settings_get(SET_UI_SCALE, DEFAULT_UI_SCALE);
     int most = w * 100 / GUI_MIN_W < h * 100 / GUI_MIN_H ? w * 100 / GUI_MIN_W : h * 100 / GUI_MIN_H;
     want = want < most ? want : most;
     return want > 100 ? want : 100;

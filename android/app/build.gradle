@@ -1,0 +1,82 @@
+plugins {
+    id 'com.android.application'
+}
+
+// what tools/android.sh prepared: SDL's source, the assets, the icon
+def gen = file("$rootDir/../build/android")
+def sdl = file("$gen/SDL3-${project.findProperty('sdlVersion') ?: '3.4.22'}")
+def abis = (project.findProperty('abis') ?: 'x86_64,arm64-v8a').split(',')
+
+android {
+    namespace = 'io.github.fthomys.resettlered4'
+    compileSdk = 37
+    ndkVersion = '30.0.16248370'
+
+    defaultConfig {
+        applicationId = 'io.github.fthomys.resettlered4'
+        // timespec_get, which the recompiler uses, came with Android 10
+        minSdk = 29
+        targetSdk = 37
+        // the CI's run number, so each nightly installs over the last
+        versionCode = (project.findProperty('versionCode') ?: '1').toInteger()
+        versionName = project.findProperty('appVersion') ?: 'dev'
+        externalNativeBuild {
+            cmake {
+                // SDL's code for game controllers over USB is C++
+                arguments "-DSDL_SOURCE=$sdl", "-DS4R_BUILD=${file("$rootDir/../build")}",
+                    '-DANDROID_STL=c++_static'
+                abiFilters(*abis)
+            }
+        }
+    }
+    // Android installs an update only with the key of the version before;
+    // a CI runner makes a new debug key each time, so the CI signs with
+    // the one in S4R_KEYSTORE (the secret ANDROID_KEYSTORE) when it is set
+    signingConfigs {
+        debug {
+            def ks = System.getenv('S4R_KEYSTORE')
+            if (ks) {
+                storeFile = file(ks)
+                storePassword = System.getenv('S4R_KEYSTORE_PASSWORD')
+                keyAlias = 'resettlered'
+                keyPassword = System.getenv('S4R_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // Share the signing config with debug so releases and nightlies
+            // install over each other, with a fallback key for fork builds.
+            signingConfig = signingConfigs.debug
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path = 'CMakeLists.txt'
+            version = '4.1.2'
+            buildStagingDirectory = file("$gen/cxx")
+        }
+    }
+    splits {
+        abi {
+            enable = true
+            reset()
+            include(*abis)
+            universalApk = false
+        }
+    }
+    packaging {
+        jniLibs {
+            // Android 10+ blocks exec from app data, so extract executables
+            // into nativeLibraryDir and compress the bundled .so files.
+            useLegacyPackaging = true
+        }
+    }
+    sourceSets.main {
+        java.srcDirs += "$sdl/android-project/app/src/main/java"
+        assets.srcDirs = ["$gen/assets"]
+        res.srcDirs += "$gen/res"
+        jniLibs.srcDirs += "$gen/jniLibs"
+    }
+
+}

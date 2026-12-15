@@ -1,0 +1,20 @@
+// The Android app: built by tools/android.sh, which first puts SDL's
+// source, the assets and the icon under build/android/ (docs/android.md).
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:9.5.3'
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    // everything Gradle makes stays in build/, which git ignores
+    layout.buildDirectory = file("$rootDir/../build/android/gradle/${project.name}")
+}

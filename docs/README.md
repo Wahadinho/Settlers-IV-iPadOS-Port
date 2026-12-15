@@ -4,6 +4,7 @@
 |---|---|
 | [architecture.md](architecture.md) | How the recompiler and the runtime work |
 | [development.md](development.md) | Setup, building, running, testing, what to do when it stops |
+| [android.md](android.md) | Android installation, controls, compiler and APK builds |
 | [windows.md](windows.md) | Windows compilers, target architectures, and older Windows |
 | [launcher.md](launcher.md) | The launcher, compiling on the player's machine, packages and updates |
 | [nix.md](nix.md) | The Nix flake: package, `nix run`, `nix develop`, Home Manager module |

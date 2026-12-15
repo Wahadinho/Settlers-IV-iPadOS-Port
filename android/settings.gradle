@@ -1,0 +1,2 @@
+rootProject.name = 'ReSettlered4'
+include ':app'

@@ -8,6 +8,12 @@ static const char *const texts[T_COUNT] = {
     [T_NEXT] = "Weiter",
     [T_OK] = "OK",
     [T_ERROR] = "Fehler",
+    [T_ANDROID_GAME] = "Sie benötigen die GOG-Version von Die Siedler IV Gold.",
+    [T_ANDROID_SOURCE] = "Wählen Sie den Offline-Installer von GOG (.exe) oder den Spielordner mit dem "
+        "Unterordner Exe. ReSettlered IV kopiert das Spiel in den App-Speicher. Dort "
+        "liegen auch Ihre Spielstände.",
+    [T_ANDROID_INVALID] = "Im gewählten Ordner fehlt Exe/S4_Main.exe.",
+    [T_COPYING] = "Spieldateien werden kopiert…",
     [T_WELCOME_TITLE] = "Willkommen",
     [T_WELCOME_TEXT] = "Mit ReSettlered IV spielen Sie Die Siedler IV Gold als natives "
         "Programm auf diesem Rechner. Das Spiel ist nicht enthalten. Sie brauchen Ihre "

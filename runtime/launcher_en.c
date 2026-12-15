@@ -8,6 +8,12 @@ static const char *const texts[T_COUNT] = {
     [T_NEXT] = "Next",
     [T_OK] = "OK",
     [T_ERROR] = "Error",
+    [T_ANDROID_GAME] = "You need your own copy of The Settlers IV Gold Edition from GOG.",
+    [T_ANDROID_SOURCE] = "Select GOG's offline installer (.exe) or the game folder containing Exe. "
+        "ReSettlered IV copies the game into app storage. Your saved games stay there "
+        "too.",
+    [T_ANDROID_INVALID] = "The selected folder does not contain Exe/S4_Main.exe.",
+    [T_COPYING] = "Copying game files…",
     [T_WELCOME_TITLE] = "Welcome",
     [T_WELCOME_TEXT] = "ReSettlered IV runs The Settlers IV Gold Edition as a native "
         "program on this computer. The game is not included. You need your own copy, "

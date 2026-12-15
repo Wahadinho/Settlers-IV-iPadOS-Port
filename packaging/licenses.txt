@@ -14,6 +14,11 @@ the dlls/ folder and their exact source releases in dlls/sources.txt.
 Every GPL or LGPL source there and in gcc/ or clang/ has a "mirror:" line,
 a copy kept in the release "sources" of the repository above.
 
+The Android APK carries Termux builds of clang, lld and their libraries.
+See clang/sources-<ABI>.txt for package versions and download links.
+The libiconv license is in TinyCC-LGPL-2.1.txt. Zstandard uses the BSD
+license in zstd-LICENSE.txt.
+
 The gcc/ folder (Windows, Linux) contains GCC, GNU binutils and the
 libraries they need; the clang/ folder (macOS, arm64 Windows) clang and lld of LLVM
 (Apache License 2.0 with LLVM exceptions) and the libraries they need,

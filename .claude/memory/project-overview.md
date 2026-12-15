@@ -18,8 +18,8 @@ The owner's standing decisions:
 - Recompiler in C with Capstone, one Makefile. Miles, Bink, MSVCRT,
   MSVCP60 and MSVCIRT are translated like the game; only the OS DLLs are
   native.
-- Windows and Linux first, then macOS; multiplayer before Android
-  (2026-12-13), Android after it, so nothing may close that door.
+- Android follows ReSettlered II in `../ts2ge-recomp`. Ship separate
+  arm64 and x86_64 APKs so each device downloads just its own compiler.
 - Multiplayer (2026-12-13): LAN between ReSettlered IV players on any
   system first, playing against the original game later; for the
   internet only VPN hints in the docs, joining by IP a later patch, no

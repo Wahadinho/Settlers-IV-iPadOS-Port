@@ -47,6 +47,8 @@
 #define ASSET_SUFFIX "-macos-arm64.dmg"
 #elif defined(__APPLE__)
 #define ASSET_SUFFIX "-macos-x86_64.dmg"
+#elif defined(__ANDROID__)
+#include "android.h"
 #else
 #define LINUX_FOLDERS 1
 #define PROGRAM "resettlered4"
@@ -95,6 +97,10 @@ static const char *asset_suffix(void)
     return "-macos-arm64.dmg";
 #elif defined(__APPLE__)
     return "-macos-x86_64.dmg";
+#elif defined(__ANDROID__) && defined(__aarch64__)
+    return "-android-arm64.apk";
+#elif defined(__ANDROID__)
+    return "-android-x86_64.apk";
 #elif defined(__aarch64__)
     return appimage_path() ? "-linux-aarch64.AppImage" : "-linux-aarch64.tar.gz";
 #else
@@ -182,6 +188,8 @@ bool update_possible(void)
         return false;
     *strrchr(bundle, '/') = 0;
     return access(bundle, W_OK) == 0;
+#elif defined(__ANDROID__)
+    return false;
 #else
     const char *a = appimage_path();
     if (a) {
@@ -205,6 +213,9 @@ bool update_possible(void)
 #endif
 }
 
+#ifdef __ANDROID__
+#define net_fetch android_fetch
+#else
 /* Runs a program and waits for it; false when it could not start. */
 static bool run(const char *const *args)
 {
@@ -255,6 +266,8 @@ static bool net_fetch(const char *from, const char *out, const char *accept, cha
     SDL_RemovePath(errfile);
     return ok;
 }
+
+#endif
 
 /* false with err set when nothing came */
 static bool fetch(const char *from, const char *out, bool json)
@@ -329,6 +342,7 @@ static int SDLCALL check_thread(void *data)
     return 0;
 }
 
+#ifndef __ANDROID__
 static bool start_detached(const char *const *args)
 {
     SDL_PropertiesID props = SDL_CreateProperties();
@@ -352,6 +366,8 @@ static void swap_folders(char *staging, size_t sn, char *old, size_t on)
     snprintf(staging, sn, "%.*s/.%s.update", (int)(name - base), base, name + 1);
     snprintf(old, on, "%s.old", base);
 }
+#endif
+
 #endif
 
 void update_tidy(void)
@@ -424,6 +440,8 @@ static bool install(void)
     const char *open[] = {"open", "-n", bundle, NULL};
     start_detached(open);
     return true;
+#elif defined(__ANDROID__)
+    return false;
 #else
     const char *target = appimage_path();
     if (target) {
@@ -567,7 +585,11 @@ UpdateState update_state(void)
 }
 
 const char *update_version(void) { return version; }
+#ifdef __ANDROID__
+const char *update_page(void) { return url; }
+#else
 const char *update_page(void) { return page; }
+#endif
 const char *update_error(void) { return err; }
 
 bool update_downloaded(long long *done, long long *total)

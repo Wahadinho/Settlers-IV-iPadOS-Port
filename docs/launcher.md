@@ -13,7 +13,9 @@ II's launcher is the model (`../ReSettlered`, `docs/launcher.md` there).
 | Patches, configs, headers (addresses, no game bytes) | `game/`, when unpacked from GOG's installer |
 | GCC and binutils (Windows on x86_64, Linux) or clang and lld (macOS, Windows on arm64) | |
 
-Nothing made from the game is distributed.
+Nothing made from the game is distributed. The [Android app](android.md)
+copies either input into private storage and runs the game in the launcher
+process. The desktop behavior is below.
 
 ## First start
 
@@ -268,4 +270,4 @@ without it, built from the source, never looks.
   with a drawn stand-in for the first start.
 - A compiler ships in the package; the hot list is measured, never
   guessed; nothing compiles while the game is played.
-- Unsigned packages, like ReSettlered II's.
+- Desktop packages are unsigned. The [Android APKs](android.md) use a signing key.

@@ -5,6 +5,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __ANDROID__
+#include "android.h"
+#endif
 #include "host.h"
 #include "icon.h"
 #include "launcher.h"
@@ -90,6 +93,9 @@ void video_window_icon(SDL_Window *w)
  * holds for the 800x600 menus too, scaled into it, so the screen and the window stay put. */
 static void show_as_chosen(int w, int h)
 {
+#ifdef __ANDROID__
+    return;
+#endif
     int how = settings_get(SET_DISPLAY_MODE, -1);
     if (how < 0)
         return;
@@ -190,12 +196,18 @@ void video_set_mode(int w, int h)
         SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(display));
         SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, w * s);
         SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, h * s);
+#ifdef __ANDROID__
+        SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_FULLSCREEN_BOOLEAN, true);
+#else
         SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
+#endif
         window = SDL_CreateWindowWithProperties(p);
         SDL_DestroyProperties(p);
         if (!window)
             fatal("SDL window: %s", SDL_GetError());
+#ifndef __ANDROID__
         video_window_icon(window);
+#endif
         /* the GPU device only for the Direct3D path, so the software
          * path keeps the renderer it was tested with */
         struct SDL_GPUDevice *dev = render_on_gpu() ? gpu_device() : NULL;
@@ -210,7 +222,9 @@ void video_set_mode(int w, int h)
         video_apply_vsync();
         video_show_cursor(cursor_shown);
         /* WM_CHAR for typed text (player names, chat) */
+#ifndef __ANDROID__
         SDL_StartTextInput(window);
+#endif
     }
     show_as_chosen(w, h);
     /* the frame keeps its aspect and fills the window, with bars if needed */
@@ -734,7 +748,26 @@ void video_pump(void)
         return;
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
+#ifdef __ANDROID__
+        /* Keep SDL's touch mouse for launcher pages, including the in-game menu. */
+        if ((e.type == SDL_EVENT_MOUSE_MOTION && e.motion.which == SDL_TOUCH_MOUSEID) ||
+            ((e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_UP) &&
+             e.button.which == SDL_TOUCH_MOUSEID))
+            continue;
+#endif
         switch (e.type) {
+#ifdef __ANDROID__
+        case SDL_EVENT_WINDOW_FOCUS_LOST:
+            android_cancel_touch();
+            break;
+        case SDL_EVENT_FINGER_DOWN:
+        case SDL_EVENT_FINGER_MOTION:
+        case SDL_EVENT_FINGER_UP:
+        case SDL_EVENT_FINGER_CANCELED:
+            if (SDL_ConvertEventToRenderCoordinates(renderer, &e))
+                android_touch(window, &e.tfinger, mode_w, mode_h);
+            break;
+#endif
         case SDL_EVENT_QUIT:
             /* the game decides what closing means, as with Alt+F4 */
             window_post(0x10, 0, 0);    /* WM_CLOSE */
@@ -742,6 +775,10 @@ void video_pump(void)
         case SDL_EVENT_KEY_DOWN:
         case SDL_EVENT_KEY_UP: {
             bool ext;
+#ifdef __ANDROID__
+            if (e.key.scancode == SDL_SCANCODE_AC_BACK)
+                e.key.scancode = SDL_SCANCODE_ESCAPE;
+#endif
             int vk = virtual_key(&e.key, &ext);
             bool down = e.type == SDL_EVENT_KEY_DOWN;
             if (vk)

@@ -19,7 +19,7 @@ ReSettlered IV contains none of it: every player brings their own copy.
 
 ## In the packages
 
-- SDL3 (zlib): on Linux and macOS built from its source release, on
+- SDL3 (zlib): on Linux, macOS and Android built from its source release, on
   x86_64 Windows the `SDL3.dll` of SDL's release
   (`SDL3-devel-3.4.22-mingw.zip`), on arm64 Windows MSYS2's with the
   DLLs it loads, such as libiconv (LGPL 2.1 or later). Those MSYS2 DLLs
@@ -38,6 +38,10 @@ ReSettlered IV contains none of it: every player brings their own copy.
   libffi); `licenses/clang/sources.txt` lists the exact sources.
 - On macOS, Homebrew's clang and ld64.lld with their libraries
   (`tools/clang-bundle.sh`), on Intel those of `llvm@18`.
+- Each Android APK bundles Termux builds of clang, lld, LLVM, libc++,
+  libxml2, libiconv, zlib, zstd and libffi. See `assets/licenses/` in
+  the APK for notices and `clang/sources-<abi>.txt` for package versions
+  and sources.
 
 ## Our own
 
@@ -48,4 +52,5 @@ ReSettlered IV contains none of it: every player brings their own copy.
 
 - [ReSettlered II](https://github.com/fthomys/ReSettlered2), the sister
   project, whose recompiler, launcher and packages this one follows.
-  The local Discord transport in `runtime/discord.c` comes from it.
+  The local Discord transport in `runtime/discord.c` and the Android
+  build and compiler packaging scripts come from it.

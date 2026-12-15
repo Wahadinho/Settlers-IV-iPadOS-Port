@@ -5,7 +5,7 @@
 <h1 align="center">ReSettlered IV</h1>
 
 <p align="center">
-  <b><em>The Settlers IV Gold</em> (<em>Die Siedler IV Gold</em>, the GOG version) for Windows, Linux and macOS.
+  <b><em>The Settlers IV Gold</em> (<em>Die Siedler IV Gold</em>, the GOG version) for Windows, Linux, macOS and Android (experimental).
   The game's own code is translated to C and runs without Wine or an emulator.</b>
 </p>
 
@@ -36,6 +36,7 @@
 
 <p align="center">
   <b><a href="https://github.com/fthomys/ReSettlered4/releases">Releases</a></b> ·
+  <a href="#android-experimental">Android</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="docs/README.md">Docs</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
@@ -74,7 +75,7 @@
   launcher and in ReSettlered IV's menu inside the game (the game reads
   them at its next start).
 
-### Discord
+### Discord on desktop
 - Discord shows when you are in the main menu or playing a map. The switch
   is in the launcher's **Settings** and in the game's **ReSettlered IV** menu.
   See [what the game shares](PRIVACY.md#discord).
@@ -97,7 +98,7 @@
   itself, so Linux and macOS need no Windows. A copy Heroic or Lutris
   installed is offered first. An installed game is only read.
 - It translates the game on your computer, and a bundled compiler (GCC on
-  Windows and Linux, clang on macOS and Arm Windows) builds the parts
+  x86 Windows and Linux, clang on macOS, Android and Arm Windows) builds the parts
   that run most often. A bar shows how long that still takes.
 - It looks for updates on GitHub, on the channel the package came from
   (releases or nightly).
@@ -154,6 +155,17 @@ is there too, see [docs/nix.md](docs/nix.md).
 The game runs on Apple Silicon. The Intel DMG has not been tried on an
 Intel Mac yet.
 
+### Android (experimental)
+
+1. On Android 10 or later, install a [local build](docs/android.md#build-on-linux)
+   for your device. Use `arm64-v8a` for a 64-bit ARM phone or tablet,
+   or `x86_64` for an x86_64 device.
+2. Tap **GOG installer…** and select the offline `.exe` in Downloads.
+   **Game folder…** also accepts a folder containing `Exe/S4_Main.exe`.
+3. Wait for the import and compilation to finish, then tap **Play**.
+   Tap to click, hold and release for a right click, drag to scroll
+   and pinch to zoom. See [Android](docs/android.md) for the controls and updates.
+
 ## Common problems
 
 - If the launcher refuses the game folder, the copy is another version or
@@ -176,6 +188,7 @@ folder is only read.
 | Windows | `%APPDATA%\ReSettlered4\` |
 | Linux | `~/.local/share/ReSettlered4/` |
 | macOS | `~/Library/Application Support/ReSettlered4/` |
+| Android | Internal app storage. Clearing app data deletes the imported game and saves. |
 
 | What | Where in it |
 |---|---|
@@ -183,7 +196,7 @@ folder is only read.
 | The game's settings | `Config/` (`GameSettings.cfg`, and `MiscData1.cfg` when you chose a game language) |
 | ReSettlered IV's settings and patches | `settings.ini` |
 | Log | `resettlered4.log`; the start before is in `resettlered4-previous.log` |
-| A game unpacked from GOG's installer | `game/` |
+| A game unpacked from GOG or copied on Android | `game/` |
 | The translation and the optimized module | `gen/`, `gen/hot/` |
 
 ## Reporting problems

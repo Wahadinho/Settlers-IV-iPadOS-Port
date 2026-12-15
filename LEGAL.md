@@ -8,14 +8,18 @@ your own copy of *The Settlers IV Gold* from GOG (`S4_Main.exe`
 2.50.1516), installed or as GOG's offline installer. The launcher unpacks
 that installer, which has no encryption, and stops at an encrypted one.
 
-The launcher translates the game on your computer. What it unpacks from
+The launcher translates the game on your device. What it unpacks from
 your copy and makes from it holds the game's code and content, which stays
-under Blue Byte's and Ubisoft's copyright. Keep it on your computer and
+under Blue Byte's and Ubisoft's copyright. Keep it on your device and
 never share it: `game/` and `gen/` in the
 [data folder](README.md#where-your-saves-logs-and-settings-are),
 `recompdata/game/` and `recompdata/cache/gen/` under RecompLauncher, and
 `gen/`, `build/` or a program `make` built from the source. The project's
 license, GPL-3.0-or-later, covers only its own code.
+
+On Android this includes the [app's private copy](docs/android.md#import-and-storage),
+the temporary installer in the cache and any copies in `game.new/` or
+`game.previous/` during import.
 
 ## Not affiliated
 
