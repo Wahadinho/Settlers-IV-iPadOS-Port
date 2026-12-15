@@ -11,7 +11,7 @@ See the [roadmap](roadmap.md#android-experimental) for open device tests.
 | Tap | Left click |
 | Hold for at least 450 ms and release | Right click |
 | Drag with one finger | Scroll the map with the right mouse button |
-| Pinch or spread two fingers | Send mouse wheel steps for zoom |
+| Pinch or spread two fingers | Zoom in the game's own steps, one for every 4 pixels the fingers' distance changes, as dragging with both buttons; with **Fine wheel zoom** off, a wheel notch for every 18 % |
 | Touch with a third finger | Show or hide the keyboard |
 | Android Back | Escape |
 

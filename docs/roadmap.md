@@ -206,8 +206,8 @@ card is usable or `software_render` is on.
       buttons) looked at
 - [x] Scrolling with the keyboard and the middle button
   - [ ] The arrow keys and the middle button with the game
-- [x] Wheel zoom: `WM_MOUSEWHEEL` reaches the game, whose own zoom
-      `wheel_zoom` puts in six levels from 50 to 200 % around the pointer
+- [x] Wheel zoom: `WM_MOUSEWHEEL` reaches the game's own zoom, 5 steps a
+      notch; `wheel_zoom` lets parts of a notch zoom too, for a pinch on Android
   - [ ] The zoom on the graphics card, in a window and fullscreen; clicks,
         building and the selection frame while zoomed
 - [ ] Maybe a language choice inside the game, as a patch

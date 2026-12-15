@@ -117,6 +117,10 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_SKIP_INTRO] = "Salta l'intro",
     [T_PATCH_SKIP_INTRO_HINT] = "Nessun logo Ubisoft o Blue Byte e nessun filmato iniziale: "
         "il gioco parte dal menu principale.",
+    [T_PATCH_WHEEL_ZOOM] = "Zoom fine con la rotella",
+    [T_PATCH_WHEEL_ZOOM_HINT] = "La mappa zooma anche con parti di uno scatto della rotella, "
+        "subito nei passi del gioco: così il pizzico su Android zooma senza scatti. Uno scatto "
+        "intero zooma cinque passi come l'originale, che ignora le parti.",
     [T_PATCH_WHOLE_PANEL] = "Pannello laterale intero",
     [T_PATCH_WHOLE_PANEL_HINT] = "Il pannello laterale mostra solo i riquadri che entrano "
         "interi nello schermo, con ogni risoluzione e dimensione dell'interfaccia. "

@@ -331,8 +331,9 @@ whole window. Mouse motion and buttons from SDL become `WM_MOUSEMOVE`
 and the button messages, in display mode pixels, sent as Windows does to
 the window with the capture or else the visible top-level window under
 the pointer. The wheel becomes `WM_MOUSEWHEEL` in whole notches of 120
-(fractions from touchpads add up) to the main window, with the pointer
-in screen pixels. The queue holds one pending `WM_MOUSEMOVE` per window with
+(fractions from touchpads add up, since the game's lists scroll a line
+per message) to the main window, with the pointer in screen pixels; a
+pinch on Android sends smaller deltas ([android.md](android.md#controls)). The queue holds one pending `WM_MOUSEMOVE` per window with
 the latest position, as Windows does. The game's window stays hidden until DirectDraw's exclusive
 fullscreen `SetDisplayMode` makes it cover the screen and shows it
 (`window_cover_screen`), as the real DirectDraw does. Keys become
@@ -475,7 +476,7 @@ chosen where the code sets its own.
 | `uiscale.c` | `ui_scale` | 100 | the in-game GUI at 100 to 200 % over a map at the screen's size ([graphics.md](graphics.md#the-interface-size)) |
 | `uiscale.c` | `map_under_panel` | on | GfxEngine's left GUI border at 0, so the map goes on under the side panel and below its last box, and the small view's rectangle of the landscape surface kept aside while it is drawn (`f_18c0e910` replaced); off, the panel's width as in the original ([graphics.md](graphics.md#the-side-panel-at-any-height)) |
 | `panel.c` | `whole_panel` | on | the side panel opens a box only where it fits whole: the game's tests of the height in `f_00561430` get the last box's end that fits (hook at 0x561570), and the small view is off while its box is closed ([graphics.md](graphics.md#the-side-panel-at-any-height)) |
-| `zoom.c` | `wheel_zoom` | on | the game's own wheel zoom (event 0xe) in six levels, 50 to 200 % of the 24-pixel triangle, one per notch, around the pointer: `f_004ca6c0` and `f_004ca7c0` replaced when they return to the wheel's case, then the zoom-in original with 0 steps applies size and camera. Off, the wheel zooms as the game does, in 1.5-pixel steps from 14 to 72 pixels around a fixed point of the view |
+| `zoom.c` | `wheel_zoom` | on | the game's own wheel zoom (event 0xe) also for parts of a notch: `f_004ca6c0` and `f_004ca7c0`, when they return to the wheel's case, take a step for every 24 of the event's delta, carrying the rest, instead of the case's delta / 120 * 5. A whole notch stays 5 steps (1.5 pixels) at once; a pinch on Android, which sends parts, zooms without steps. Off, anything under a notch is lost |
 | `sync.c` | `--sync-log FILE` | off | after each `GameRun::Run` (0x4e5030) a line with the tick, the random generator and the update CRC, then what the game's sync trace rings gained in the tick ([development.md](development.md#running)) |
 | `intro.c` | `skip_intro` | off | none of the three startup videos (Ubisoft logo, Blue Byte logo, `S4.bik`) is queued, the game starts in the main menu (hook at 0x4eb2d4) |
 | `menu.c` | always on | | the game's main menu (dialog 0 of `Menu\GUISetStartscreens.dat`, copied at `IGuiEngine::Init` 0x188075d0): ReSettlered IV's line one line above the copyright, and a ReSettlered IV button above Exit (Exit moves one row down) that opens ReSettlered IV's menu in the game's window, with Settings (Show frame rate, VSync, game language for the next start) and the launcher's Patches page (`video_game_menu`, `launcher_game_menu`); the click comes through the dialog's callback 0x540420 |

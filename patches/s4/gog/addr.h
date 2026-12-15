@@ -37,16 +37,13 @@
  * 20000 (16.16 pixels) a step within 14 and 72 pixels, the camera with it */
 #define FN_ZOOM_IN 004ca6c0
 #define FN_ZOOM_OUT 004ca7c0
-/* where the wheel's case (event 0xe, WM_MOUSEWHEEL) returns from them: 5 steps a notch */
+/* where the wheel's case (event 0xe, WM_MOUSEWHEEL) returns from them: 5 steps a notch, the
+ * delta divided by 120 first; the event in ESI keeps WM_MOUSEWHEEL's wParam at +8 */
 #define WHEEL_IN_RET 0x4c869fu
 #define WHEEL_IN_SHIFT_RET 0x4c86bdu
 #define WHEEL_OUT_RET 0x4c86e7u
 #define WHEEL_STEPS 5
-#define NORMAL_TRIANGLE 0x180000         /* 24 pixels, the size a game starts with */
-/* the map handler: camera in pixels of the current zoom, triangle size in 16.16 pixels */
-#define MAP_CAMERA_X 0x34u
-#define MAP_CAMERA_Y 0x38u
-#define MAP_TRIANGLE 0x3cu
+#define WHEEL_EVENT_VALUE 8u
 /* GfxEngine's IGfxEngine::SetWidthOfLeftGuiBorder value: the map is drawn from there */
 #define GFX_LEFT_BORDER 0x18c39028u
 

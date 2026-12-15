@@ -745,14 +745,19 @@ void window_mouse_button(int button, bool down)
     post_mouse(down_msg[button] + !down);
 }
 
-/* WM_MOUSEWHEEL in multiples of WHEEL_DELTA (120); Windows sends it to the focus window
- * with the pointer in screen pixels */
-void window_mouse_wheel(int notches)
+/* WM_MOUSEWHEEL, WHEEL_DELTA (120) a notch; Windows sends it to the focus window with the
+ * pointer in screen pixels */
+void window_wheel_delta(int delta)
 {
     uint32_t keys = buttons | (key_state[0x10] & 0x80 ? 4u : 0) | (key_state[0x11] & 0x80 ? 8u : 0);
-    uint32_t wp = (uint32_t)(uint16_t)(int16_t)(notches * 120) << 16 | keys;
+    uint32_t wp = (uint32_t)(uint16_t)(int16_t)delta << 16 | keys;
     uint32_t lp = ((uint32_t)(uint16_t)cursor_y << 16) | (uint16_t)cursor_x;
     post_to(main_window(), 0x20a, wp, lp);
+}
+
+void window_mouse_wheel(int notches)
+{
+    window_wheel_delta(notches * 120);
 }
 
 static void u_SetCapture(void)

@@ -470,21 +470,38 @@ Zoom of the main view, in the same handler (`this` in EBX or ECX):
   to 100 over the game's range), which 0x4bc32b passes to the scripts as
   callback 0xf (`ZOOM_FACTOR_CHANGED`).
 - `EventEngine`'s window procedure turns `WM_MOUSEWHEEL` (0x20a) into
-  event 0xe (0x18401180). The map handler's case for it (0x4c865f)
-  ignores it while the byte `[this+0x1e]` is set, else calls zoom in
-  (away from the player) or out with 5 steps per notch of 120; the calls
-  return to 0x4c869f (in, Shift held), 0x4c86bd (in) and 0x4c86e7 (out).
-- Mouse moves (event 0xb) call them too, with a quarter of the vertical
-  distance from `[this+0xa4]` as steps (0x4c80e0, 0x4c810d); in which
-  mode is not known.
+  event 0xe (0x18401180), which keeps the message's `wParam` at +8 of the
+  event (ESI in the handler): the delta in the high word, `MK_SHIFT` in
+  bit 2. The map handler's case for it (0x4c865f) ignores it while the
+  byte `[this+0x1e]` is set, else calls zoom in (away from the player) or
+  out with delta / 120 * 5 steps, the division first, so a delta under a
+  notch zooms by 0; the calls return to 0x4c869f (in, Shift held),
+  0x4c86bd (in) and 0x4c86e7 (out).
+- Lists scroll a line per `WM_MOUSEWHEEL`, whatever its delta: in the
+  free game's map list, two messages of three notches each moved it two
+  lines, thirty of a fifth of a notch nearly to its end.
+- Both buttons held zoom by dragging. Pressing the second button while
+  the first is down (0x4c7d58 from the left button's case, 0x4c860e
+  from the right's) calls `FixCursor(1, 1)` (import 0x5c1148), keeps the
+  press point, puts the middle of the screen (half of `GetOutputWidth`
+  and `GetOutputHeight`) in `[this+0xa0]`, `[this+0xa4]`, moves the
+  pointer there and sets the byte `[this+0xab]`. Each mouse move (event
+  0xb, 0x4c80a7) then takes the pointer's height above or below that
+  middle (`GetCursorPos`), zooms out (lower) or in (higher) by a quarter
+  of it in steps (0x4c80e0, 0x4c810d) and puts the pointer back
+  (`SetCursorPos`). Releasing either button (0x4c7e70, 0x4c8705) clears
+  the byte and calls `FixCursor(0, 0)`.
+- `[0xa32a04]` holds this map handler while a map runs (the zoom's ECX
+  and the pointer there are equal in a free game) and 0 in the menus.
 - Event 0x1b (0x4c7c0e) sets the size from the event's value.
 - `f_004ca8c0` sets the scroll offsets to the camera minus a third of
-  `GetOutputWidth` and half of `GetOutputHeight`. `wheel_zoom` takes a
-  screen point x, y to lie at camera + (x - border - width / 3, y -
-  height / 2), with GfxEngine's left GUI border (`SetWidthOfLeftGuiBorder`,
-  value at 0x18c39028; 212 with the side panel). Measured at 2560x1440,
-  the zoom keeps the spot under the pointer with the border at 212 and at
-  0, and the map is drawn at the same place with both.
+  `GetOutputWidth` and half of `GetOutputHeight`. A screen point x, y
+  lies at camera + (x - border - width / 3, y - height / 2), with
+  GfxEngine's left GUI border (`SetWidthOfLeftGuiBorder`, value at
+  0x18c39028; 212 with the side panel). Measured at 2560x1440, a zoom
+  that moves the camera by that keeps the spot under the pointer with the
+  border at 212 and at 0, and the map is drawn at the same place with
+  both.
 - `GetCurrentZoomFactor` (0x18c07710) returns the size / 24 pixels
   (0x18c39060); `SetTriangleSize` (0x18c05160) takes 2 to 190 pixels.
 - At 12 pixels (50 %) the view draws correctly at 1920x1080, landscape

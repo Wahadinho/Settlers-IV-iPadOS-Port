@@ -116,10 +116,10 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_SKIP_INTRO] = "Skip intro",
     [T_PATCH_SKIP_INTRO_HINT] = "No Ubisoft or Blue Byte logo and no opening cinematic: "
         "the game starts in the main menu.",
-    [T_PATCH_WHEEL_ZOOM] = "Zoom in steps",
-    [T_PATCH_WHEEL_ZOOM_HINT] = "The mouse wheel zooms the map in six steps from 50 to "
-        "200 %, around the pointer. The original zooms in small steps around a "
-        "fixed point of the view.",
+    [T_PATCH_WHEEL_ZOOM] = "Fine wheel zoom",
+    [T_PATCH_WHEEL_ZOOM_HINT] = "The map also zooms by parts of a wheel notch, at once in the "
+        "game's own steps, so pinching on Android zooms without steps. A whole notch zooms five "
+        "steps, as in the original, which ignores the parts.",
     [T_PATCH_WHOLE_PANEL] = "Whole side panel",
     [T_PATCH_WHOLE_PANEL_HINT] = "The side panel shows only the boxes that fit on the "
         "screen whole, at any resolution and interface size. The original cuts the "

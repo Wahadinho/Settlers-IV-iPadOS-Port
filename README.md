@@ -85,8 +85,8 @@
   scrolling at the screen's border on.
 - The arrow keys scroll the map, and the middle button grabs it like the
   right one.
-- The mouse wheel zooms the map in six steps from 50 to 200 %, around the
-  pointer.
+- On Android a pinch zooms the map without steps, in the game's own zoom
+  steps.
 - Skip intro starts the game in the main menu, without the logos and the
   opening film.
 - With a patch off, that part plays as in the original. The switches are

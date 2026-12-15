@@ -253,8 +253,9 @@ void window_scroll_keys(void);
  * false when a window procedure left through an exception */
 bool window_cover_screen(uint32_t hwnd, int w, int h);
 void window_mouse_button(int button, bool down);
-/* wheel notches, positive away from the player */
+/* wheel notches, positive away from the player; or the delta, 120 a notch */
 void window_mouse_wheel(int notches);
+void window_wheel_delta(int delta);
 void window_cursor(int *x, int *y);
 extern const NativeExport dbghelp_exports[];
 

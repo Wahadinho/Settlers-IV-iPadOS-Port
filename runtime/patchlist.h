@@ -52,7 +52,7 @@ static const PatchDef patch_defs[P_COUNT] = {
     /* none of the startup videos (both logos and S4.bik), straight to the
      * main menu (patches/s4/intro.c) */
     [P_SKIP_INTRO] = {"skip_intro", 0, PATCH_COMFORT, true},
-    /* the game's wheel zoom in fixed levels from 50 to 200 %, around the pointer
+    /* the game's wheel zoom also for parts of a notch, at once: a pinch on Android
      * (patches/s4/zoom.c) */
     [P_WHEEL_ZOOM] = {"wheel_zoom", 1, PATCH_COMFORT},
     /* the side panel opens a box only where the screen holds it whole, at any height and

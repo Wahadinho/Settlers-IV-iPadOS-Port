@@ -1,6 +1,7 @@
 #include <math.h>
 #include <SDL3/SDL.h>
 #include "android.h"
+#include "patchlist.h"
 #include "rt.h"
 
 typedef struct {
@@ -86,10 +87,14 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
             touch.distance = d;
             return;
         }
-        if (d > touch.distance * 1.18f || d * 1.18f < touch.distance) {
+        /* The smooth wheel zoom takes deltas under a notch: a game step every 4 pixels, as
+         * dragging with both buttons zooms (patches/s4/zoom.c). Without it, whole notches. */
+        int delta = patch_on(P_WHEEL_ZOOM) ? (int)((d - touch.distance) * (120 / 5 / 4))
+                    : d > touch.distance * 1.18f ? 120 : d * 1.18f < touch.distance ? -120 : 0;
+        if (delta) {
             window_mouse_move((int)((a->x + b->x) / 2), (int)((a->y + b->y) / 2));
-            window_mouse_wheel(d > touch.distance ? 1 : -1);
-            touch.distance = d;
+            window_wheel_delta(delta);
+            touch.distance = patch_on(P_WHEEL_ZOOM) ? touch.distance + delta / (120.f / 5 / 4) : d;
         }
     } else if (!touch.ignore) {
         if (!touch.dragging && hypotf(a->x - touch.x, a->y - touch.y) > h / 60.f) {

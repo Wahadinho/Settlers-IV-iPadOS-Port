@@ -119,10 +119,10 @@ static const char *const texts[T_COUNT] = {
     [T_PATCH_SKIP_INTRO] = "Intro überspringen",
     [T_PATCH_SKIP_INTRO_HINT] = "Keine Logos von Ubisoft und Blue Byte, kein Vorspann: "
         "Das Spiel startet im Hauptmenü.",
-    [T_PATCH_WHEEL_ZOOM] = "Zoom in Stufen",
-    [T_PATCH_WHEEL_ZOOM_HINT] = "Das Mausrad zoomt die Karte in sechs Stufen von 50 bis "
-        "200 %, um den Zeiger herum. Das Original zoomt in kleinen Schritten um einen "
-        "festen Punkt der Ansicht.",
+    [T_PATCH_WHEEL_ZOOM] = "Feiner Rad-Zoom",
+    [T_PATCH_WHEEL_ZOOM_HINT] = "Die Karte zoomt auch bei Teilen einer Raste, sofort in den "
+        "Schritten des Spiels, so zoomt Pinch auf Android stufenlos. Eine ganze Raste zoomt fünf "
+        "Schritte wie im Original, das die Teile übergeht.",
     [T_PATCH_WHOLE_PANEL] = "Ganze Seitenleiste",
     [T_PATCH_WHOLE_PANEL_HINT] = "Die Seitenleiste zeigt nur die Kästen, die ganz auf den "
         "Bildschirm passen, bei jeder Auflösung und Größe der Oberfläche. Das Original "
