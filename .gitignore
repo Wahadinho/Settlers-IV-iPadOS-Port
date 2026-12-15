@@ -24,6 +24,7 @@
 
 # Local tooling
 /.venv/
+/.vscode/
 __pycache__/
 *.o
 *.d
@@ -39,6 +40,7 @@ __pycache__/
 /result-*
 
 /android/.gradle/
+/android/build/
 /android/local.properties
 *.apk
 *.jks
