@@ -222,8 +222,10 @@ card is usable or `software_render` is on.
       aarch64 (`make dist`); CI with the nightly pre-release and releases
       for `v*` tags
 - [x] Every CI job stops after 20 minutes (`timeout-minutes`)
-- [x] CI jobs for Windows x86_32 (SDL3 from `sdl3/`, `make objects`, the
-      tests, no package) and arm64
+- [x] CI matrices with one job per architecture: Linux, macOS, Windows
+      (x86_64, arm64, and x86_32 with SDL3 from `sdl3/`, `make objects`,
+      the tests and no package) and Android (one APK each); the release
+      and the nightly wait for all of them
 - [x] Updates from the GitHub releases on the package's channel
       (`runtime/update.c`): the installer on Windows, `$APPIMAGE` or the
       tar.gz's folder replaced on Linux, the release's page otherwise.
@@ -347,8 +349,7 @@ the original game is not a goal yet. The game's network code is in
 - [x] Host paths on Windows: UTF-8 in `compat.c`, Windows-1252 names in
       `vfs.c`
 - [ ] `make test` on macOS: the four VFS checks of `tests/paths.c` fail
-      (each twice in the run); the CI runs the tests only for Windows
-      x86_32 and arm64
+      (each twice in the run); the CI runs the tests only on Windows
 - [ ] Code page 1252 is treated as Latin-1 outside GDI text
 - [ ] Typed text (`WM_CHAR`) is 1252 only; Polish, Czech and Hungarian
       need 1250

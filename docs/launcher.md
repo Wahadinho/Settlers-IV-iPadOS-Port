@@ -194,13 +194,20 @@ with a hyphen (`v0.2.0-rc1`) a pre-release. Each package build compiles
 and links a small module with the bundled compiler before archiving.
 Every job stops after 20 minutes.
 
-| Windows job | What it does |
-|---|---|
-| `windows-x86_64` | `make MINGW=gcc-x86_64 dist` with WinLibs' GCC and SDL's `SDL3.dll` ([windows.md](windows.md#windows-xp-x64)), the installer, `make test` |
-| `windows-x86_32` | SDL3 from `sdl3/` and the program's code with MinGW-Builds' GCC (`make objects`), `make test`; no package, as x86_32 has no launcher |
-| `windows-arm64` | `make tcc` and `make test` in MSYS2's CLANGARM64 on `windows-11-arm`, `tools/package.sh` with clang, the installer (`/DArch=arm64`, after updating the image's older Inno Setup) |
+Linux, macOS, Windows and Android are one matrix job each, with an entry
+per architecture (`windows x86_32`, `android arm64`). A failing entry
+leaves the others running. The release and the nightly wait for every
+entry, Windows x86_32 included.
 
-The release and the nightly wait for the jobs with packages only.
+| Windows entry | What it does |
+|---|---|
+| `x86_64` | `make MINGW=gcc-x86_64 dist` with WinLibs' GCC and SDL's `SDL3.dll` ([windows.md](windows.md#windows-xp-x64)), `make test`, the installer |
+| `x86_32` | SDL3 from `sdl3/` and the program's code with MinGW-Builds' GCC (`make MINGW=gcc-x86_32 objects`), `make test`; no package, as x86_32 has no launcher |
+| `arm64` | `make dist` and `make test` in MSYS2's CLANGARM64 on `windows-11-arm`, with clang for the hot module, the installer (`/DArch=arm64`) |
+
+Both installers are built after `choco upgrade innosetup`, since
+`installer.iss` needs Inno Setup 6.7 and some runner images bring an
+older one.
 
 `tools/release-notes.sh` writes a release's notes: the version's section
 of `CHANGELOG.md`, then `packaging/release-notes.md`, then GitHub's new

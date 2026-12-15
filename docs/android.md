@@ -121,9 +121,9 @@ adb -s SERIAL logcat -s ReSettlered4
 | arm64-v8a | `app-arm64-v8a-release.apk` | `ReSettlered4-VERSION-android-arm64.apk` |
 | x86_64 | `app-x86_64-release.apk` | `ReSettlered4-VERSION-android-x86_64.apk` |
 
-- The CI builds both release APKs for every push to main (the nightly)
-  and every tag, with the version as `VERSION` and the run number as
-  `VERSION_CODE`. Local builds default to the git revision and code 1.
+- The CI builds each release APK in its own job (`android arm64`,
+  `android x86_64`) for every push to main (the nightly) and every tag,
+  with the version as `VERSION` and the run number as `VERSION_CODE`. Local builds default to the git revision and code 1.
 - Both use the app ID `io.github.fthomys.resettlered4`. Android installs
   an update only with the key of the version before, so every published
   APK carries one key: the CI decodes the secret `ANDROID_KEYSTORE`

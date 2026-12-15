@@ -1,17 +1,18 @@
 # Builds the program for players on Windows, Linux and macOS (each for
-# x86_64 and arm64) and
-# packs it with tools/package.sh: a Windows installer with a zip next to
-# it, a Linux AppImage and tar.gz, and a macOS DMG and zip; Android gets
-# an APK for arm64 and one for x86_64, signed with the key in the
-# secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD. Windows on
-# x86_32 is built and tested without a package. Every push to
-# main replaces the pre-release "nightly" with the packages; a tag v*
+# x86_64 and arm64) and packs it with tools/package.sh: a Windows installer
+# with a zip next to it, a Linux AppImage and tar.gz, and a macOS DMG and
+# zip; Android gets an APK for arm64 and one for x86_64, signed with the key
+# in the secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD. Windows on
+# x86_32 is built and tested without a package. Each system is one matrix
+# job with an entry per architecture; a failing entry leaves the others
+# running, and the release and the nightly wait for all of them. Every push
+# to main replaces the pre-release "nightly" with the packages; a tag v*
 # (v0.1.0) makes a GitHub release. Its notes are made by
 # tools/release-notes.sh from the version's section of CHANGELOG.md and
 # packaging/release-notes.md; a tag without that section stops the run
 # before the builds. Both first copy the GPL and LGPL sources the packages
-# name to the release "sources" (tools/mirror-sources.sh). No game files are involved: the program translates
-# the player's copy on their machine.
+# name to the release "sources" (tools/mirror-sources.sh). No game files are
+# involved: the program translates the player's copy on their machine.
 name: Build
 
 on:
@@ -57,10 +58,12 @@ jobs:
           fi
 
   linux:
+    name: linux ${{ matrix.arch }}
     needs: version
     # the oldest runners: the program needs a glibc at least as old as the one
     # it was built with
     strategy:
+      fail-fast: false
       matrix:
         include:
           - arch: x86_64
@@ -124,8 +127,10 @@ jobs:
           if-no-files-found: error
 
   macos:
+    name: macos ${{ matrix.arch }}
     needs: version
     strategy:
+      fail-fast: false
       matrix:
         include:
           - arch: arm64
@@ -186,17 +191,59 @@ jobs:
           archive: false
           if-no-files-found: error
 
-  # Windows 10 and 11, 7 and XP x64: WinLibs' GCC links the program against msvcrt.dll,
-  # which all of them have, and SDL3.dll is the one of SDL's release. The gcc the package
-  # brings for the hot module is MSYS2's (docs/windows.md#windows-xp-x64).
-  windows-x86_64:
+  # x86_64: Windows 10 and 11, 7 and XP x64. WinLibs' GCC links the program against
+  # msvcrt.dll, which all of them have, and SDL3.dll is the one of SDL's release. The gcc
+  # the package brings for the hot module is MSYS2's (docs/windows.md#windows-xp-x64).
+  # x86_32: Windows 95 to XP, SDL3 built for them from sdl3/ and the program's code with
+  # MinGW-Builds' GCC. It has no launcher, so there is no package.
+  # arm64: Windows 10 and 11, packed with clang for the hot module: MSYS2 has no gcc for arm64.
+  windows:
+    name: windows ${{ matrix.arch }}
     needs: version
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: windows-latest
+            msystem: UCRT64
+            mingw: gcc-x86_64
+            target: dist
+            packages: >-
+              curl git make unzip zip zstd
+              mingw-w64-ucrt-x86_64-gcc
+              mingw-w64-ucrt-x86_64-pkgconf
+              mingw-w64-ucrt-x86_64-python
+          - arch: x86_32
+            runner: windows-latest
+            msystem: UCRT64
+            mingw: gcc-x86_32
+            target: objects
+            packages: >-
+              curl git make p7zip
+              mingw-w64-ucrt-x86_64-cmake
+              mingw-w64-ucrt-x86_64-ninja
+              mingw-w64-ucrt-x86_64-pkgconf
+              mingw-w64-ucrt-x86_64-python
+          - arch: arm64
+            runner: windows-11-arm
+            msystem: CLANGARM64
+            mingw: ''
+            target: dist
+            packages: >-
+              curl git make diffutils zip zstd
+              mingw-w64-clang-aarch64-clang
+              mingw-w64-clang-aarch64-pkgconf
+              mingw-w64-clang-aarch64-python
+              mingw-w64-clang-aarch64-sdl3
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     env:
       WINLIBS: 16.2.0posix-23.1.3-14.0.0-msvcrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64msvcrt-14.0.0-r3.zip
       WINLIBS_SHA256: 62af32ea58acdea1318ea5dd8eb7017eaee694dd40b269d52a59c769dcfefb82
       SDL_MINGW_SHA256: 18ae5d4d6fd5ee3d2f1b1333d317f849a3e0ac4dc1c607e2d8adc20a652ad24f
+      MINGW_BUILDS: 16.2.0-rt_v14-rev1/i686-16.2.0-release-posix-dwarf-msvcrt-rt_v14-rev1.7z
+      MINGW_BUILDS_SHA256: 9773342cba88efe50e6f3ddd021ac6f1d9ac1957301705fe64def22f501f0dd4
     defaults:
       run:
         shell: msys2 {0}
@@ -209,20 +256,18 @@ jobs:
       - uses: actions/checkout@v7
       - uses: msys2/setup-msys2@v2
         with:
-          msystem: UCRT64
+          msystem: ${{ matrix.msystem }}
           update: true
-          install: >-
-            curl git make unzip zip zstd
-            mingw-w64-ucrt-x86_64-gcc
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-python
+          install: ${{ matrix.packages }}
+      # one key for x86_64 and x86_32: a new toolchain of one fetches the other's again
       - id: deps-cache
+        if: matrix.arch != 'arm64'
         uses: actions/cache@v6
         with:
           path: ${{ runner.temp }}/deps
-          key: windows-x86_64-${{ env.WINLIBS_SHA256 }}-${{ env.SDL_MINGW_SHA256 }}
+          key: windows-${{ matrix.arch }}-${{ env.WINLIBS_SHA256 }}-${{ env.SDL_MINGW_SHA256 }}-${{ env.MINGW_BUILDS_SHA256 }}-sdl-${{ env.SDL_VERSION }}-${{ hashFiles('sdl3/**') }}
       - name: WinLibs and SDL3
-        if: steps.deps-cache.outputs.cache-hit != 'true'
+        if: matrix.arch == 'x86_64' && steps.deps-cache.outputs.cache-hit != 'true'
         run: |
           deps=$(cygpath -m "$RUNNER_TEMP")/deps
           mkdir -p "$deps" && cd "$deps"
@@ -233,78 +278,8 @@ jobs:
           unzip -q winlibs.zip
           unzip -q sdl.zip
           rm winlibs.zip sdl.zip
-      - name: Build and package
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          # the checkout belongs to another user than MSYS2's git expects
-          git config --global --add safe.directory "$(pwd)"
-          deps=$(cygpath -m "$RUNNER_TEMP")/deps
-          export MINGW_GCC_X86_64_PREFIX=$deps/mingw64
-          export PKG_CONFIG_PATH=$deps/SDL3-$SDL_VERSION/x86_64-w64-mingw32/lib/pkgconfig
-          make -j"$(nproc)" MINGW=gcc-x86_64 VERSION="$VERSION" dist
-          make MINGW=gcc-x86_64 test
-      - name: Installer
-        shell: pwsh
-        run: |
-          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
-          if (-not (Test-Path $iscc)) {
-            choco install innosetup -y --no-progress
-          }
-          & $iscc "/DVersion=${{ needs.version.outputs.version }}" "/DSource=$pwd\dist\ReSettlered4" `
-            "/DOutput=$pwd\dist" packaging\windows\installer.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v7
-        with:
-          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-x86_64-setup.exe
-          archive: false
-          if-no-files-found: error
-      # packed like any artifact: one uploaded unpacked is a zip itself, and
-      # download-artifact would unpack the program folder out of it
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ReSettlered4-${{ needs.version.outputs.version }}-windows-x86_64.zip
-          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-x86_64.zip
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          path: dist/mirror-*.txt
-          archive: false
-          if-no-files-found: error
-
-  # Windows 95 to XP: SDL3 built for them from sdl3/, and the program's code compiled and
-  # tested with MinGW-Builds' GCC. x86_32 has no launcher, so there is no package.
-  windows-x86_32:
-    runs-on: windows-latest
-    timeout-minutes: 20
-    env:
-      MINGW_BUILDS: 16.2.0-rt_v14-rev1/i686-16.2.0-release-posix-dwarf-msvcrt-rt_v14-rev1.7z
-      MINGW_BUILDS_SHA256: 9773342cba88efe50e6f3ddd021ac6f1d9ac1957301705fe64def22f501f0dd4
-    defaults:
-      run:
-        shell: msys2 {0}
-    steps:
-      - name: Line endings
-        shell: pwsh
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@v7
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          update: true
-          install: >-
-            curl git make p7zip
-            mingw-w64-ucrt-x86_64-cmake
-            mingw-w64-ucrt-x86_64-ninja
-            mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-python
-      - id: deps-cache
-        uses: actions/cache@v6
-        with:
-          path: ${{ runner.temp }}/deps
-          key: windows-x86_32-${{ env.MINGW_BUILDS_SHA256 }}-sdl-${{ env.SDL_VERSION }}-${{ hashFiles('sdl3/**') }}
       - name: MinGW-Builds and SDL3
-        if: steps.deps-cache.outputs.cache-hit != 'true'
+        if: matrix.arch == 'x86_32' && steps.deps-cache.outputs.cache-hit != 'true'
         run: |
           deps=$(cygpath -m "$RUNNER_TEMP")/deps
           sdl3=$(cygpath -m "$PWD")/sdl3
@@ -322,76 +297,71 @@ jobs:
             -DCMAKE_PROJECT_SDL3_INCLUDE="$sdl3/SDLOldWindows.cmake"
           cmake --build sdl-build --target install
           rm -rf mingw.7z sdl.tar.gz sdl-build "SDL3-$SDL_VERSION"
+      # make takes MINGW from the environment; arm64 leaves it empty for MSYS2's clang
       - name: Build and test
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          MINGW: ${{ matrix.mingw }}
         run: |
+          # the checkout belongs to another user than MSYS2's git expects
           git config --global --add safe.directory "$(pwd)"
           deps=$(cygpath -m "$RUNNER_TEMP")/deps
-          export MINGW_GCC_X86_32_PREFIX=$deps/mingw32 SDL3_X86_32_PREFIX=$deps/sdl3
-          make -j"$(nproc)" MINGW=gcc-x86_32 objects test
-
-  # Windows 10 and 11 on arm64, packed as for x86_64 but with clang for the hot module:
-  # MSYS2 has no gcc for arm64
-  windows-arm64:
-    needs: version
-    runs-on: windows-11-arm
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: msys2 {0}
-    steps:
-      - name: Line endings
-        shell: pwsh
-        run: git config --global core.autocrlf false
-      - uses: actions/checkout@v7
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: CLANGARM64
-          update: true
-          install: >-
-            curl git make diffutils zip zstd
-            mingw-w64-clang-aarch64-clang
-            mingw-w64-clang-aarch64-pkgconf
-            mingw-w64-clang-aarch64-python
-            mingw-w64-clang-aarch64-sdl3
-      - name: Build and test
-        run: |
-          git config --global --add safe.directory "$(pwd)"
-          make -j"$(nproc)" tcc
+          case $MINGW in
+            gcc-x86_64)
+              export MINGW_GCC_X86_64_PREFIX=$deps/mingw64
+              export PKG_CONFIG_PATH=$deps/SDL3-$SDL_VERSION/x86_64-w64-mingw32/lib/pkgconfig ;;
+            gcc-x86_32)
+              export MINGW_GCC_X86_32_PREFIX=$deps/mingw32 SDL3_X86_32_PREFIX=$deps/sdl3 ;;
+          esac
+          make -j"$(nproc)" VERSION="$VERSION" ${{ matrix.target }}
           make test
-      - name: Package
-        run: tools/package.sh "${{ needs.version.outputs.version }}" dist
       - name: Installer
+        if: matrix.target == 'dist'
         shell: pwsh
         run: |
-          # the image brings an Inno Setup older than the 6.7 installer.iss needs
+          # installer.iss needs Inno Setup 6.7, newer than some runner images bring
           choco upgrade innosetup -y --no-progress
           & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=${{ needs.version.outputs.version }}" `
-            /DArch=arm64 "/DSource=$pwd\dist\ReSettlered4" "/DOutput=$pwd\dist" packaging\windows\installer.iss
+            "/DArch=${{ matrix.arch }}" "/DSource=$pwd\dist\ReSettlered4" "/DOutput=$pwd\dist" packaging\windows\installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v7
+        if: matrix.target == 'dist'
         with:
-          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-arm64-setup.exe
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}-setup.exe
           archive: false
           if-no-files-found: error
+      # packed like any artifact: one uploaded unpacked is a zip itself, and
+      # download-artifact would unpack the program folder out of it
       - uses: actions/upload-artifact@v7
+        if: matrix.target == 'dist'
         with:
-          name: ReSettlered4-${{ needs.version.outputs.version }}-windows-arm64.zip
-          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-arm64.zip
+          name: ReSettlered4-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}.zip
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-windows-${{ matrix.arch }}.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
+        if: matrix.target == 'dist'
         with:
           path: dist/mirror-*.txt
           archive: false
           if-no-files-found: error
 
-  # The Android app (docs/android.md). Nightlies are release builds too,
+  # The Android app (docs/android.md), one APK per ABI. Nightlies are release builds too,
   # since a debug build lets adb read the app's data. Android installs an
   # update only with the key of the version before, so a push never
   # publishes APKs without the secret's key.
   android:
+    name: android ${{ matrix.arch }}
     needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            abi: arm64-v8a
+          - arch: x86_64
+            abi: x86_64
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: SDK packages
@@ -414,33 +384,27 @@ jobs:
             echo "::error::ANDROID_KEYSTORE is not set: the APKs would not update the installed app"
             exit 1
           fi
-          BUILD_TYPE=release tools/android.sh arm64-v8a,x86_64
-          apks=build/android/gradle/app/outputs/apk/release
-          python3 tools/check-android.py "$apks/app-arm64-v8a-release.apk" arm64-v8a
-          python3 tools/check-android.py "$apks/app-x86_64-release.apk" x86_64
+          # android.sh checks the APK with tools/check-android.py
+          BUILD_TYPE=release tools/android.sh ${{ matrix.abi }}
           mkdir -p dist
-          cp "$apks/app-arm64-v8a-release.apk" "dist/ReSettlered4-$VERSION-android-arm64.apk"
-          cp "$apks/app-x86_64-release.apk" "dist/ReSettlered4-$VERSION-android-x86_64.apk"
-          cp build/android/mirror-android.txt dist/mirror-android.txt
+          cp "build/android/gradle/app/outputs/apk/release/app-${{ matrix.abi }}-release.apk" \
+            "dist/ReSettlered4-$VERSION-android-${{ matrix.arch }}.apk"
+          # one name per ABI: artifacts of one run must not share a name
+          cp build/android/mirror-android.txt "dist/mirror-android-${{ matrix.arch }}.txt"
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-android-arm64.apk
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-android-${{ matrix.arch }}.apk
           archive: false
           if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
-          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-android-x86_64.apk
-          archive: false
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v7
-        with:
-          path: dist/mirror-android.txt
+          path: dist/mirror-android-${{ matrix.arch }}.txt
           archive: false
           if-no-files-found: error
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [version, linux, macos, windows-x86_64, windows-arm64, android]
+    needs: [version, linux, macos, windows, android]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -487,7 +451,7 @@ jobs:
   # one pre-release, replaced by every push to main; never marked the latest
   nightly:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [version, linux, macos, windows-x86_64, windows-arm64, android]
+    needs: [version, linux, macos, windows, android]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
