@@ -157,9 +157,11 @@ Intel Mac yet.
 
 ### Android (experimental)
 
-1. On Android 10 or later, install a [local build](docs/android.md#build-on-linux)
-   for your device. Use `arm64-v8a` for a 64-bit ARM phone or tablet,
-   or `x86_64` for an x86_64 device.
+1. On Android 10 or later, install the APK from the
+   [nightly](https://github.com/fthomys/ReSettlered4/releases/tag/nightly):
+   `-android-arm64.apk` for a 64-bit ARM phone or tablet,
+   `-android-x86_64.apk` for an x86_64 device, or make a
+   [local build](docs/android.md#build-on-linux).
 2. Choose the [data folder](docs/android.md#data-folder) for your saves,
    settings and log. **Use this folder** takes `Documents/ReSettlered4`;
    Android then asks once for access to all files.

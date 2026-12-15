@@ -116,18 +116,22 @@ adb -s SERIAL logcat -s ReSettlered4
 
 ## Signing and updates
 
-Android builds are local only. Set `VERSION` and `VERSION_CODE` to
-override the default git revision and version code 1.
+| ABI | From Gradle | In a release or the nightly |
+|---|---|---|
+| arm64-v8a | `app-arm64-v8a-release.apk` | `ReSettlered4-VERSION-android-arm64.apk` |
+| x86_64 | `app-x86_64-release.apk` | `ReSettlered4-VERSION-android-x86_64.apk` |
 
-| ABI | Filename |
-|---|---|
-| arm64-v8a | `app-arm64-v8a-release.apk` |
-| x86_64 | `app-x86_64-release.apk` |
-
-Both use the app ID `io.github.fthomys.resettlered4`. Keep the signing
-key across builds so Android can update the app in place.
-
-Set `S4R_KEYSTORE` to the absolute path of a JKS with alias `resettlered`
-and `S4R_KEYSTORE_PASSWORD` to the password for both the store and key.
-Without a keystore both build types use the Android debug key.
-Builds without `VERSION` skip update checks.
+- The CI builds both release APKs for every push to main (the nightly)
+  and every tag, with the version as `VERSION` and the run number as
+  `VERSION_CODE`. Local builds default to the git revision and code 1.
+- Both use the app ID `io.github.fthomys.resettlered4`. Android installs
+  an update only with the key of the version before, so every published
+  APK carries one key: the CI decodes the secret `ANDROID_KEYSTORE`
+  (base64 of a JKS, alias `resettlered`) with `ANDROID_KEYSTORE_PASSWORD`,
+  and a push without the secret fails rather than publish another key.
+- Locally, set `S4R_KEYSTORE` to the absolute path of that JKS and
+  `S4R_KEYSTORE_PASSWORD` to its password, the same for store and key.
+  Without them both build types use the machine's debug key, which cannot
+  update a CI build: uninstall it first; a data folder outside the app
+  stays.
+- Builds without `VERSION` skip update checks.

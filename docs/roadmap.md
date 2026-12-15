@@ -10,7 +10,8 @@ add what a commit leaves open. Measurements are in
 ## Android (experimental)
 
 - [x] [Build separate APKs](android.md) for arm64 and x86_64 locally
-- [ ] Publish both APKs through the release and nightly jobs
+- [x] Publish both APKs, signed with one key, through the release and nightly jobs
+- [ ] Point the README's Android install to the latest release once one carries the APKs
 - [x] Pick a GOG offline installer or game folder and import it into private storage
 - [x] [Data folder](android.md#data-folder) in shared storage, chosen at the first start, with the old app data moved there, or kept in the app after a warning
 - [ ] Verify the data folder on Android 10 (storage permission) and on an SD card

@@ -1,7 +1,9 @@
 # Builds the program for players on Windows, Linux and macOS (each for
 # x86_64 and arm64) and
 # packs it with tools/package.sh: a Windows installer with a zip next to
-# it, a Linux AppImage and tar.gz, and a macOS DMG and zip. Windows on
+# it, a Linux AppImage and tar.gz, and a macOS DMG and zip; Android gets
+# an APK for arm64 and one for x86_64, signed with the key in the
+# secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD. Windows on
 # x86_32 is built and tested without a package. Every push to
 # main replaces the pre-release "nightly" with the packages; a tag v*
 # (v0.1.0) makes a GitHub release. Its notes are made by
@@ -382,9 +384,63 @@ jobs:
           archive: false
           if-no-files-found: error
 
+  # The Android app (docs/android.md). Nightlies are release builds too,
+  # since a debug build lets adb read the app's data. Android installs an
+  # update only with the key of the version before, so a push never
+  # publishes APKs without the secret's key.
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-37.0" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;4.1.2"
+      - name: Build
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          VERSION_CODE: ${{ github.run_number }}
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          S4R_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          if [ -n "$KEYSTORE" ]; then
+            echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export S4R_KEYSTORE="$RUNNER_TEMP/release.jks"
+          elif [ "$GITHUB_EVENT_NAME" = push ]; then
+            echo "::error::ANDROID_KEYSTORE is not set: the APKs would not update the installed app"
+            exit 1
+          fi
+          BUILD_TYPE=release tools/android.sh arm64-v8a,x86_64
+          apks=build/android/gradle/app/outputs/apk/release
+          python3 tools/check-android.py "$apks/app-arm64-v8a-release.apk" arm64-v8a
+          python3 tools/check-android.py "$apks/app-x86_64-release.apk" x86_64
+          mkdir -p dist
+          cp "$apks/app-arm64-v8a-release.apk" "dist/ReSettlered4-$VERSION-android-arm64.apk"
+          cp "$apks/app-x86_64-release.apk" "dist/ReSettlered4-$VERSION-android-x86_64.apk"
+          cp build/android/mirror-android.txt dist/mirror-android.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-android-arm64.apk
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/ReSettlered4-${{ needs.version.outputs.version }}-android-x86_64.apk
+          archive: false
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/mirror-android.txt
+          archive: false
+          if-no-files-found: error
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [version, linux, macos, windows-x86_64, windows-arm64]
+    needs: [version, linux, macos, windows-x86_64, windows-arm64, android]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -425,13 +481,13 @@ jobs:
           # the line runtime/update.c reads: which commit, made when
           echo >> notes.md
           echo "<!-- resettlered-build sha=${GITHUB_SHA::7} time=$(git log -1 --format=%ct) version=$VERSION -->" >> notes.md
-          gh release create "$VERSION" dist/*.{AppImage,tar.gz,exe,zip,dmg} --title "ReSettlered IV $VERSION" \
+          gh release create "$VERSION" dist/*.{AppImage,tar.gz,exe,zip,dmg,apk} --title "ReSettlered IV $VERSION" \
             --notes-file notes.md "${pre[@]}"
 
   # one pre-release, replaced by every push to main; never marked the latest
   nightly:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [version, linux, macos, windows-x86_64, windows-arm64]
+    needs: [version, linux, macos, windows-x86_64, windows-arm64, android]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -458,5 +514,5 @@ jobs:
             echo "<!-- resettlered-build sha=${GITHUB_SHA::7} time=$(git log -1 --format=%ct) version=$VERSION -->"
           } > notes.md
           gh release delete nightly --yes --cleanup-tag || true
-          gh release create nightly dist/*.{AppImage,tar.gz,exe,zip,dmg} --prerelease --latest=false --target "$GITHUB_SHA" \
+          gh release create nightly dist/*.{AppImage,tar.gz,exe,zip,dmg,apk} --prerelease --latest=false --target "$GITHUB_SHA" \
             --title "ReSettlered IV nightly" --notes-file notes.md
