@@ -4,6 +4,13 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.2.4 (2026-12-16)
+
+- The launcher's main page has a **Join Discord** button under GitHub. It
+  opens the project's [Discord server](https://discord.gg/wuhdSvaYra).
+- When there is an update, **Update** is a button of its own in the main
+  menu, in the row under Join Discord, with the new version below it.
+
 ## v1.2.3 (2026-12-16)
 
 - The game starts again. v1.2.2 translated it and then stopped on every
