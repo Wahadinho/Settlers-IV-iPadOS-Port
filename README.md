@@ -22,7 +22,6 @@
   <a href="https://github.com/fthomys/ReSettlered4/commits/main"><img alt="Last commit" src="https://img.shields.io/github/last-commit/fthomys/ReSettlered4?label=last%20commit&labelColor=341804&color=FBC433"></a>
   <a href="https://github.com/fthomys/ReSettlered4/issues"><img alt="Open issues" src="https://img.shields.io/github/issues/fthomys/ReSettlered4?label=open%20issues&labelColor=341804&color=FBC433"></a>
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-FBC433?labelColor=341804"></a>
-  <a href="https://discord.gg/wuhdSvaYra"><img alt="Join the Discord server" src="https://img.shields.io/badge/discord-join-FBC433?labelColor=341804&logo=discord&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -33,6 +32,10 @@
 
 <p align="center">
   <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+</p>
+
+<p align="center">
+  <a href="https://discord.gg/wuhdSvaYra"><img alt="Join our Discord server" src="https://img.shields.io/badge/Join%20our%20Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" height="48"></a>
 </p>
 
 <p align="center">
