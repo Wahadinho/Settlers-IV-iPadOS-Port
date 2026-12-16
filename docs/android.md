@@ -129,6 +129,9 @@ adb -s SERIAL logcat -s ReSettlered4
 - The CI builds each release APK in its own job (`android arm64`,
   `android x86_64`) for every push to main (the nightly) and every tag,
   with the version as `VERSION` and the run number as `VERSION_CODE`. Local builds default to the git revision and code 1.
+- Gradle's downloads are cached between runs (`~/.gradle`). When Maven
+  Central still answers 429 (too many requests from the runners), the job
+  waits a minute and builds again, at most three times.
 - Both use the app ID `io.github.fthomys.resettlered4`. Android installs
   an update only with the key of the version before, so every published
   APK carries one key: the CI decodes the secret `ANDROID_KEYSTORE`

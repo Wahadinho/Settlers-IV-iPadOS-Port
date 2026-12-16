@@ -369,6 +369,15 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-37.0" "build-tools;36.0.0" "ndk;30.0.16248370" "cmake;4.1.2"
+      # Maven Central answers busy runners with 429; with Gradle's downloads
+      # cached most builds ask it for nothing
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('tools/android.sh', 'android/**/*.gradle', 'android/gradle.properties') }}
+          restore-keys: gradle-
       - name: Build
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -384,8 +393,15 @@ jobs:
             echo "::error::ANDROID_KEYSTORE is not set: the APKs would not update the installed app"
             exit 1
           fi
-          # android.sh checks the APK with tools/check-android.py
-          BUILD_TYPE=release tools/android.sh ${{ matrix.abi }}
+          # android.sh checks the APK with tools/check-android.py; a 429 from
+          # Maven Central gets two more tries a minute apart
+          set -o pipefail
+          for try in 1 2 3; do
+            BUILD_TYPE=release tools/android.sh ${{ matrix.abi }} 2>&1 | tee "$RUNNER_TEMP/android.log" && break
+            if [ $try = 3 ] || ! grep -q 'status code 429' "$RUNNER_TEMP/android.log"; then exit 1; fi
+            echo "::warning::Maven Central answered 429, trying again in a minute"
+            sleep 60
+          done
           mkdir -p dist
           cp "build/android/gradle/app/outputs/apk/release/app-${{ matrix.abi }}-release.apk" \
             "dist/ReSettlered4-$VERSION-android-${{ matrix.arch }}.apk"
