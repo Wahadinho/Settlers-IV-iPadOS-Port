@@ -219,8 +219,9 @@ log** in the launcher; on Android in the data folder), your system and
 your graphics card. Never attach
 game files or the `game/` and `gen/` folders.
 
-For questions that are not a bug, or to talk about ReSettlered IV, join
-the [Discord server](https://discord.gg/wuhdSvaYra).
+You can also report a problem on the
+[Discord server](https://discord.gg/wuhdSvaYra), with the same log, and
+ask questions or talk about ReSettlered IV there.
 
 ## For developers
 
