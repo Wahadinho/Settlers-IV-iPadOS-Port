@@ -4,6 +4,25 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.2.5 (2026-12-16)
+
+- On Android every resolution in the game's graphics panel fills the
+  screen: your device's own and smaller ones of the same shape, which
+  show the map larger. Before, the panel had only 800x600, 1024x768 and
+  1280x1024 there, so **Apply** left bars at the sides and no way back.
+  A resolution you chose earlier changes to a fitting one by itself.
+- Fullscreen, borderless and window are gone from that panel on Android,
+  where they did nothing.
+- From Android 11 on, the picture stays beside the camera cutout, with a
+  black strip there, so the cutout no longer covers the side panel.
+- On Android you can select an army with a frame: tap, then touch again
+  right away and drag
+  ([#17](https://github.com/fthomys/ReSettlered4/issues/17)).
+- On Android, dragging on the side panel, in the game's windows and in
+  its menus now works like the left mouse button, for sliders, the
+  minimap and the side panel's scroll bar. On the map, dragging still
+  scrolls.
+
 ## v1.2.4 (2026-12-16)
 
 - The launcher's main page has a **Join Discord** button under GitHub. It
