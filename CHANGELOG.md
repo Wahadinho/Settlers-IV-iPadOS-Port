@@ -4,6 +4,12 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.2.3 (2026-12-16)
+
+- The game starts again. v1.2.2 translated it and then stopped on every
+  system with "TinyCC could not link the game code"
+  ([#18](https://github.com/fthomys/ReSettlered4/issues/18)).
+
 ## v1.2.2 (2026-12-16)
 
 - **Scrolling side panel** on the Patches page: when the side panel is
