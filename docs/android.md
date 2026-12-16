@@ -24,6 +24,14 @@ height. The game starts with a larger interface, limited by the screen size.
 The launcher and game share a process. Quitting the game closes the app.
 Reopen it to return to the launcher or apply settings that need a restart.
 
+## Screen
+
+The game fills the screen beside a camera cutout, with a black strip
+over the cutout. The sizes in the game's graphics panel all have the
+screen's shape, from its own size down to 600 lines: a smaller one shows
+the map larger and draws fewer pixels. Fullscreen, borderless and window
+are left out. How it works: [graphics.md](graphics.md#on-android).
+
 ## Import and storage
 
 - **GOG installer…** opens the Android file picker. Select the complete

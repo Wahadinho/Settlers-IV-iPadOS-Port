@@ -13,3 +13,4 @@
 - [Android data folder](decision-android-data-folder.md): chosen shared folder written directly with all files access, game/gen private, keep-in-app fallback; mirroring rejected
 - [Android keyboard](decision-android-keyboard.md): opens by itself for the focused game text field, picture moves up above it; no keyboard button
 - [Discord button](decision-discord-button.md): Join Discord under GitHub; Update gets its own row under it in the game look; short labels for 161 px buttons
+- [Android display](decision-android-display.md): screen-filling sizes only, no display modes, picture beside the camera cutout

@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Insets;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -78,9 +79,10 @@ public class ResettleredActivity extends SDLActivity {
     private static native void dataPicked(String path, String error);
     private static native void accessDone(boolean granted);
     private static native void keyboardChanged(int covered, int height);
+    private static native void cutoutChanged(int left, int top, int right, int bottom);
 
-    // The screen keyboard lies over the game; video.c draws the frame higher by what it
-    // covers. SDL's surface keeps its own insets listener, so this one sits on its parent.
+    // video.c keeps the frame clear of the screen keyboard and a camera cutout (from Android 11
+    // SDL lays the window under it); SDL's surface has its own insets listener, so this is on its parent.
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -88,6 +90,8 @@ public class ResettleredActivity extends SDLActivity {
             return;
         mLayout.setOnApplyWindowInsetsListener((v, insets) -> {
             keyboardChanged(insets.getInsets(WindowInsets.Type.ime()).bottom, v.getHeight());
+            Insets cut = insets.getInsets(WindowInsets.Type.displayCutout());
+            cutoutChanged(cut.left, cut.top, cut.right, cut.bottom);
             return v.onApplyWindowInsets(insets);
         });
     }

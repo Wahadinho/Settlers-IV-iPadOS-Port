@@ -9,15 +9,9 @@
 
 MOD_HOOK(HOOK_GFX_MODE_SIZE)
 {
-    int w = settings_get(SET_DISPLAY_WIDTH, 0), h = settings_get(SET_DISPLAY_HEIGHT, 0);
-    /* the runtime's DirectDraw takes modes up to 4096 lines and columns */
-    if (RD(ESI + RENDER_CONFIG_MODE) != MODE_FOR_CHOSEN_SIZE)
+    int w, h;
+    if (RD(ESI + RENDER_CONFIG_MODE) != MODE_FOR_CHOSEN_SIZE || !video_game_size(&w, &h))
         return 0;
-    if (w < 640 || h < 480 || w > 4096 || h > 4096) {
-        /* no size chosen: the monitor's own mode (runtime/video.c) */
-        if (!video_desktop_size(&w, &h))
-            return 0;
-    }
     EBP = (uint32_t)w;
     EBX = (uint32_t)h;
     return 0;
@@ -105,6 +99,31 @@ static const struct {
     {GFX_LABEL_FILTER, 80, 283, 120},
 };
 
+/* Where fullscreen, borderless and window mean nothing (Android) their lines are left out: what
+ * follows moves up, and their hidden controls wait in the free lines below, where hiding draws
+ * only the background */
+#define LOWER_LINE_Y 173
+#define MODE_LINES 87                   /* from the upper line to the lower */
+#define HIDDEN_Y 310
+static const uint16_t mode_controls[] = {GFX_TITLE_LSC, GFX_RADIO_LSC_SW, GFX_LABEL_LSC_SW, GFX_RADIO_LSC_HW,
+                                         GFX_LABEL_LSC_HW};
+static bool modes_shown = true;
+
+static bool mode_control(uint32_t id)
+{
+    for (size_t i = 0; i < sizeof mode_controls / sizeof *mode_controls; i++)
+        if (mode_controls[i] == id)
+            return true;
+    return id == new_first + NEW_RADIO_WINDOW || id == new_first + NEW_LABEL_WINDOW;
+}
+
+static int place_y(uint32_t id, int y)
+{
+    if (modes_shown)
+        return y;
+    return mode_control(id) ? HIDDEN_Y : y >= LOWER_LINE_Y ? y - MODE_LINES : y;
+}
+
 static uint32_t control_of(uint32_t dialog, uint32_t id)
 {
     uint32_t n = RW(dialog + DIALOG_CONTROLS);
@@ -191,12 +210,13 @@ static uint32_t rebuild_set(uint32_t set)
     }
     panel += copy - set;
     WW(panel + DIALOG_CONTROLS, n + NEW_COUNT);
+    modes_shown = video_has_window_modes();
     for (size_t i = 0; i < sizeof layout / sizeof *layout; i++) {
         uint32_t c = control_of(panel, layout[i].id);
         if (!c)
             continue;
         WW(c + C_X, layout[i].x);
-        WW(c + C_Y, layout[i].y);
+        WW(c + C_Y, place_y(layout[i].id, layout[i].y));
         if (layout[i].w >= 0)
             WW(c + C_W, layout[i].w);
     }
@@ -215,11 +235,14 @@ static uint32_t rebuild_set(uint32_t set)
     add_control(at, radio, new_first + NEW_UP, TYPE_BUTTON, 170, 26, 24, 24, PIC_ARROW_UP, PIC_ARROW_UP_PRESSED);
     add_control(at + CONTROL, radio, new_first + NEW_DOWN, TYPE_BUTTON, 170, 66, 24, 24, PIC_ARROW_DOWN,
                 PIC_ARROW_DOWN_PRESSED);
-    add_control(at + 2 * CONTROL, radio, new_first + NEW_RADIO_WINDOW, TYPE_RADIO, 30, 152, 17, 17, 0, 0);
-    add_control(at + 3 * CONTROL, label, new_first + NEW_LABEL_WINDOW, TYPE_TEXT, 55, 151, 140, 20, 0, 0);
-    add_control(at + 4 * CONTROL, radio, new_first + NEW_APPLY, TYPE_BUTTON, 30, 307, 30, 30, PIC_THUMB_UP,
-                PIC_THUMB_UP_PRESSED);
-    add_control(at + 5 * CONTROL, label, new_first + NEW_LABEL_APPLY, TYPE_TEXT, 66, 312, 140, 20, 0, 0);
+    add_control(at + 2 * CONTROL, radio, new_first + NEW_RADIO_WINDOW, TYPE_RADIO, 30,
+                place_y(new_first + NEW_RADIO_WINDOW, 152), 17, 17, 0, 0);
+    add_control(at + 3 * CONTROL, label, new_first + NEW_LABEL_WINDOW, TYPE_TEXT, 55,
+                place_y(new_first + NEW_LABEL_WINDOW, 151), 140, 20, 0, 0);
+    add_control(at + 4 * CONTROL, radio, new_first + NEW_APPLY, TYPE_BUTTON, 30, place_y(new_first + NEW_APPLY, 307),
+                30, 30, PIC_THUMB_UP, PIC_THUMB_UP_PRESSED);
+    add_control(at + 5 * CONTROL, label, new_first + NEW_LABEL_APPLY, TYPE_TEXT, 66,
+                place_y(new_first + NEW_LABEL_APPLY, 312), 140, 20, 0, 0);
     return copy;
 }
 
@@ -297,19 +320,24 @@ static void set_text(uint32_t control, int slot, const char *text)
     gui(IMP_GUI_SET_TEXT, control, true, p);
 }
 
+static void hide_modes(void)
+{
+    for (size_t i = 0; i < sizeof mode_controls / sizeof *mode_controls; i++)
+        gui(IMP_GUI_VISIBILITY, mode_controls[i], true, 0);
+    gui(IMP_GUI_VISIBILITY, new_first + NEW_RADIO_WINDOW, true, 0);
+    gui(IMP_GUI_VISIBILITY, new_first + NEW_LABEL_WINDOW, true, 0);
+}
+
 static void read_choice(void)
 {
     static const int game_sizes[4][2] = {{800, 600}, {800, 600}, {1024, 768}, {1280, 1024}};
     nsizes = video_display_modes(sizes, MAX_SIZES);
-    int w = settings_get(SET_DISPLAY_WIDTH, 0), h = settings_get(SET_DISPLAY_HEIGHT, 0);
-    if (w <= 0 || h <= 0) {
-        /* no size chosen: the monitor's own mode, as a game runs (runtime/video.c) */
-        if (!video_desktop_size(&w, &h)) {
-            uint32_t m = RD(RD(MAP_HANDLER) + OPT_MODE);
-            m = m >= 1 && m <= 3 ? m : 1;
-            w = game_sizes[m][0];
-            h = game_sizes[m][1];
-        }
+    int w, h;
+    if (!video_game_size(&w, &h)) {
+        uint32_t m = RD(RD(MAP_HANDLER) + OPT_MODE);
+        m = m >= 1 && m <= 3 ? m : 1;
+        w = game_sizes[m][0];
+        h = game_sizes[m][1];
     }
     chosen = 0;
     for (int i = 0; i < nsizes; i++)
@@ -343,17 +371,21 @@ static void show_choice(void)
     static const uint16_t always[] = {GFX_RADIO_LSC_SW, GFX_RADIO_LSC_HW, GFX_LABEL_LSC_SW, GFX_LABEL_LSC_HW,
                                       GFX_RADIO_OBJ_SW, GFX_RADIO_OBJ_HW, GFX_LABEL_OBJ_SW, GFX_LABEL_OBJ_HW};
     for (size_t i = 0; i < sizeof always / sizeof *always; i++)
-        enable(always[i], true);
+        enable(always[i], modes_shown || !mode_control(always[i]));
     for (uint32_t k = NEW_RADIO_WINDOW; k < NEW_COUNT; k++)
-        enable(new_first + k, true);
+        enable(new_first + k, modes_shown || !mode_control(new_first + k));
     gui(IMP_GUI_RESET_RADIOS, GFX_RADIO_ROW1, false, 0);
     if (chosen >= top && chosen < top + ROWS)
         gui(IMP_GUI_SELECT, GFX_RADIO_ROW1 + (uint32_t)(chosen - top), true, 1);
-    gui(IMP_GUI_RESET_RADIOS, GFX_RADIO_LSC_SW, false, 0);
-    uint32_t mode = chosen_mode == DISPLAY_FULLSCREEN   ? GFX_RADIO_LSC_SW
-                    : chosen_mode == DISPLAY_BORDERLESS ? GFX_RADIO_LSC_HW
-                                                        : new_first + NEW_RADIO_WINDOW;
-    gui(IMP_GUI_SELECT, mode, true, 1);
+    if (modes_shown) {
+        gui(IMP_GUI_RESET_RADIOS, GFX_RADIO_LSC_SW, false, 0);
+        uint32_t mode = chosen_mode == DISPLAY_FULLSCREEN   ? GFX_RADIO_LSC_SW
+                        : chosen_mode == DISPLAY_BORDERLESS ? GFX_RADIO_LSC_HW
+                                                            : new_first + NEW_RADIO_WINDOW;
+        gui(IMP_GUI_SELECT, mode, true, 1);
+    } else {
+        hide_modes();
+    }
     gui(IMP_GUI_RESET_RADIOS, GFX_RADIO_OBJ_SW, false, 0);
     bool card = RD(RD(MAP_HANDLER) + OPT_LANDSCAPE) != 0;
     gui(IMP_GUI_SELECT, card ? GFX_RADIO_OBJ_HW : GFX_RADIO_OBJ_SW, true, 1);
@@ -394,6 +426,8 @@ MOD_REPLACE(FN_PANEL_LABELS)
     set_text(GFX_TITLE_OBJ, TEXT_RENDERER, label(L_GRAPHICS));
     set_text(GFX_LABEL_OBJ_HW, TEXT_CARD, label(L_CARD));
     set_text(new_first + NEW_LABEL_APPLY, TEXT_APPLY, label(L_APPLY));
+    if (!modes_shown)
+        hide_modes();
     restore(k);
 }
 
@@ -495,7 +529,8 @@ MOD_HOOK(HOOK_PANEL_CLICK)
         video_mode_size(&w, &h);
         settings_set(SET_DISPLAY_WIDTH, sizes[chosen][0]);
         settings_set(SET_DISPLAY_HEIGHT, sizes[chosen][1]);
-        settings_set(SET_DISPLAY_MODE, chosen_mode);
+        if (modes_shown)
+            settings_set(SET_DISPLAY_MODE, chosen_mode);
         video_show_as_chosen();
         WD(SCREENMODE, MODE_FOR_CHOSEN_SIZE);
         WD(RD(MAP_HANDLER) + OPT_MODE, MODE_FOR_CHOSEN_SIZE);

@@ -314,6 +314,10 @@ int video_display_modes(int (*sizes)[2], int max);
 void video_show_as_chosen(void);
 bool video_desktop_size(int *w, int *h);
 void video_mode_size(int *w, int *h);
+/* the size a game runs at: the one chosen, else the monitor's own; false when there is none */
+bool video_game_size(int *w, int *h);
+/* false where fullscreen, borderless and window mean nothing (Android) */
+bool video_has_window_modes(void);
 /* show a frame of RGB565 pixels from guest memory */
 void video_present_rgb565(uint32_t pixels, int pitch, int w, int h);
 /* show a frame the card drew (the Direct3D path) */

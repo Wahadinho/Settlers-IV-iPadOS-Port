@@ -26,5 +26,7 @@ bool android_run(const char *const *args, void (*progress)(const char *), char *
 /* the share of the window's height the screen keyboard covers, 0 when it is closed
  * (Android 11 and later) */
 float android_keyboard_cover(void);
+/* a camera cutout's strips at the window's edges, in its pixels (Android 11 and later) */
+void android_cutout(int *left, int *top, int *right, int *bottom);
 void android_cancel_touch(void);
 void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int h);

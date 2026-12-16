@@ -32,6 +32,9 @@ static GpuTex *last_gpu;
  * is drawn higher so Android's screen keyboard leaves the field in sight */
 static SDL_Rect text_field;
 static float lift;
+/* Android: frame pixels left of and above the frame, a camera cutout's strip kept black */
+static SDL_FPoint pad;
+static void fit_frame(bool again);
 static SDL_Texture *gpu_view;           /* last_gpu wrapped for the renderer */
 static GpuTex *gpu_view_of;
 
@@ -93,6 +96,16 @@ void video_window_icon(SDL_Window *w)
     SDL_DestroySurface(icon);
 }
 
+/* the size chosen in the panel; the runtime's DirectDraw takes modes up to 4096 lines and columns */
+static bool chosen_size(int *w, int *h)
+{
+    int cw = settings_get(SET_DISPLAY_WIDTH, 0), ch = settings_get(SET_DISPLAY_HEIGHT, 0);
+    if (cw < 640 || ch < 480 || cw > 4096 || ch > 4096)
+        return false;
+    *w = cw, *h = ch;
+    return true;
+}
+
 /* The chosen display_mode; unset, the window keeps the size it opened with. A chosen size
  * holds for the 800x600 menus too, scaled into it, so the screen and the window stay put. */
 static void show_as_chosen(int w, int h)
@@ -103,10 +116,7 @@ static void show_as_chosen(int w, int h)
     int how = settings_get(SET_DISPLAY_MODE, -1);
     if (how < 0)
         return;
-    int cw = settings_get(SET_DISPLAY_WIDTH, 0), ch = settings_get(SET_DISPLAY_HEIGHT, 0);
-    bool chosen = cw >= 640 && ch >= 480 && cw <= 4096 && ch <= 4096;
-    if (chosen)
-        w = cw, h = ch;
+    bool chosen = chosen_size(&w, &h);
     SDL_DisplayID display = SDL_GetDisplayForWindow(window);
     if (!chosen && how == DISPLAY_FULLSCREEN) {
         /* no size chosen: the monitor's own mode, not the 4:3 mode the game ships */
@@ -139,10 +149,55 @@ void video_mode_size(int *w, int *h)
     *h = mode_h;
 }
 
-/* The monitor's own mode: the size a game runs at when the player chose none. False before
- * SDL opened, as in a headless run; the caller then keeps the game's 1280x1024. */
+#ifdef __ANDROID__
+/* the window's pixels beside a camera cutout, which a frame fills */
+static bool screen_room(int *w, int *h)
+{
+    int l, t, r, b;
+    if (!window || !SDL_GetWindowSizeInPixels(window, w, h))
+        return false;
+    android_cutout(&l, &t, &r, &b);
+    *w -= l + r, *h -= t + b;
+    return *w > 0 && *h > 0;
+}
+
+/* Android has one screen mode and no window: the panel offers that room's own size and smaller
+ * ones of its shape down to the GUI's 600 lines, all filling it. Widths are kept to a multiple of
+ * 4 (as desktop modes are) and rounded down, so the room's own size stays 1:1. */
+static int screen_sizes(int (*sizes)[2], int max)
+{
+    static const int heights[] = {600, 720, 900, 1080, 1200, 1440, 1600, 2160};
+    const int count = (int)(sizeof heights / sizeof *heights);
+    int rw, rh, n = 0;
+    if (!screen_room(&rw, &rh))
+        return 0;
+    for (int i = 0; i <= count && n < max; i++) {
+        int h = i < count ? heights[i] : rh;
+        if (i < count ? h >= rh && h != 600 : h <= 600)
+            continue;
+        int w = (int)((int64_t)rw * h / rh) & ~3;
+        if (w < 800)
+            w = 800;
+        if (w > 4096)
+            h = h * 4096 / w, w = 4096;
+        sizes[n][0] = w, sizes[n][1] = h, n++;
+    }
+    return n;
+}
+#endif
+
+/* The monitor's own mode: the size a game runs at when the player chose none; on Android the
+ * screen beside a camera cutout. False before SDL opened, as in a headless run; the caller then
+ * keeps the game's 1280x1024. */
 bool video_desktop_size(int *w, int *h)
 {
+#ifdef __ANDROID__
+    int s[16][2], n = screen_sizes(s, 16);
+    if (n) {
+        *w = s[n - 1][0], *h = s[n - 1][1];
+        return true;
+    }
+#endif
     if (!SDL_WasInit(SDL_INIT_VIDEO))
         return false;
     const SDL_DisplayMode *m = SDL_GetDesktopDisplayMode(window ? SDL_GetDisplayForWindow(window) : window_display());
@@ -153,8 +208,40 @@ bool video_desktop_size(int *w, int *h)
     return true;
 }
 
+/* The size a game runs at: the one chosen in the panel, else the monitor's own mode. On Android
+ * the panel's row nearest the chosen height, so a size saved before, or on another screen, fills
+ * this one too. */
+bool video_game_size(int *w, int *h)
+{
+    if (!chosen_size(w, h))
+        return video_desktop_size(w, h);
+#ifdef __ANDROID__
+    int s[16][2], n = screen_sizes(s, 16), best = 0;
+    for (int i = 1; i < n; i++)
+        if (abs(s[i][1] - *h) < abs(s[best][1] - *h))
+            best = i;
+    if (n)
+        *w = s[best][0], *h = s[best][1];
+#endif
+    return true;
+}
+
+bool video_has_window_modes(void)
+{
+#ifdef __ANDROID__
+    return false;
+#else
+    return true;
+#endif
+}
+
 int video_display_modes(int (*sizes)[2], int max)
 {
+#ifdef __ANDROID__
+    int on_screen = screen_sizes(sizes, max);
+    if (on_screen)
+        return on_screen;
+#endif
     static const int game_modes[][2] = {{800, 600}, {1024, 768}, {1280, 1024}};
     int n = 0;
     for (int i = 0; i < 3 && n < max; i++, n++)
@@ -240,8 +327,7 @@ void video_set_mode(int w, int h)
 #endif
     }
     show_as_chosen(w, h);
-    /* the frame keeps its aspect and fills the window, with bars if needed */
-    SDL_SetRenderLogicalPresentation(renderer, w, h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    fit_frame(true);
     rt_log("display mode %dx%d", w, h);
 }
 
@@ -313,12 +399,44 @@ static void stats_draw(void)
     SDL_SetRenderScale(renderer, s, s);
     SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 160);
-    SDL_FRect box = {0, 0, 4 + 8.f * (float)SDL_max(strlen(stats.line[0]), strlen(stats.line[1])), 24};
+    float x = pad.x / s, y = pad.y / s;
+    SDL_FRect box = {x, y, 4 + 8.f * (float)SDL_max(strlen(stats.line[0]), strlen(stats.line[1])), 24};
     SDL_RenderFillRect(renderer, &box);
     SDL_SetRenderDrawColor(renderer, 255, 255, 160, 255);
-    SDL_RenderDebugText(renderer, 2, 2, stats.line[0]);
-    SDL_RenderDebugText(renderer, 2, 13, stats.line[1]);
+    SDL_RenderDebugText(renderer, x + 2, y + 2, stats.line[0]);
+    SDL_RenderDebugText(renderer, x + 2, y + 13, stats.line[1]);
     SDL_SetRenderScale(renderer, 1, 1);
+}
+
+/* The frame keeps its aspect and fills the window, with bars if needed. On Android a frame that
+ * would reach under a camera cutout moves beside it: the logical size takes in the cutout's strip,
+ * which stays black. Fitted again when the size, the window or the cutout (a turned phone) changes. */
+static void fit_frame(bool again)
+{
+    static int fitted[8];
+    int cut[4] = {0}, ow = 0, oh = 0;
+#ifdef __ANDROID__
+    android_cutout(&cut[0], &cut[1], &cut[2], &cut[3]);
+    SDL_GetWindowSizeInPixels(window, &ow, &oh);
+#endif
+    int now[8] = {mode_w, mode_h, ow, oh, cut[0], cut[1], cut[2], cut[3]};
+    if (!again && !memcmp(now, fitted, sizeof now))
+        return;
+    memcpy(fitted, now, sizeof now);
+    pad = (SDL_FPoint){0, 0};
+    int lw = mode_w, lh = mode_h, rw = ow - cut[0] - cut[2], rh = oh - cut[1] - cut[3];
+    if (mode_w > 0 && mode_h > 0 && rw > 0 && rh > 0 && (cut[0] | cut[1] | cut[2] | cut[3])) {
+        /* where plain letterboxing would put the frame */
+        float s = SDL_min((float)ow / (float)mode_w, (float)oh / (float)mode_h);
+        float x0 = ((float)ow - (float)mode_w * s) / 2, y0 = ((float)oh - (float)mode_h * s) / 2;
+        if (x0 < (float)cut[0] || x0 < (float)cut[2] || y0 < (float)cut[1] || y0 < (float)cut[3]) {
+            float f = SDL_min((float)rw / (float)mode_w, (float)rh / (float)mode_h);
+            pad = (SDL_FPoint){(float)cut[0] / f, (float)cut[1] / f};
+            lw += (int)SDL_ceilf((float)(cut[0] + cut[2]) / f);
+            lh += (int)SDL_ceilf((float)(cut[1] + cut[3]) / f);
+        }
+    }
+    SDL_SetRenderLogicalPresentation(renderer, lw, lh, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 }
 
 /* Android: the frame goes up until the focused field, half its height again below it, ends
@@ -334,18 +452,19 @@ static void update_lift(void)
         !SDL_RenderCoordinatesFromWindow(renderer, 0, (float)wh * (1 - covered), &x, &top))
         return;
     float bottom = (float)(text_field.y + text_field.h + text_field.h / 2);
-    lift = SDL_clamp(bottom - top, 0, (float)text_field.y);
+    lift = SDL_clamp(bottom - (top - pad.y), 0, (float)text_field.y);
 #endif
 }
 
 static void draw_frame(SDL_Texture *t)
 {
+    fit_frame(false);
     update_lift();
-    SDL_FRect at = {0, -lift, (float)mode_w, (float)mode_h};
+    SDL_FRect at = {pad.x, pad.y - lift, (float)mode_w, (float)mode_h};
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
     SDL_RenderClear(renderer);
     if (t)
-        SDL_RenderTexture(renderer, t, NULL, lift > 0 ? &at : NULL);
+        SDL_RenderTexture(renderer, t, NULL, &at);
 }
 
 static void present(void)
@@ -736,7 +855,7 @@ void video_game_menu(void)
     SDL_ShowCursor();
     launcher_game_menu(window, renderer, page_wait);
     video_show_cursor(cursor_shown);
-    SDL_SetRenderLogicalPresentation(renderer, mode_w, mode_h, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    fit_frame(true);
     show_last_frame();
     rt_log("the ReSettlered IV menu closed");
 }
@@ -766,7 +885,7 @@ void video_warp_mouse(int x, int y)
     if (!window || !(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS))
         return;
     float wx, wy;
-    if (SDL_RenderCoordinatesToWindow(renderer, (float)x + 0.5f, (float)y + 0.5f, &wx, &wy))
+    if (SDL_RenderCoordinatesToWindow(renderer, (float)x + pad.x + 0.5f, (float)y + pad.y + 0.5f, &wx, &wy))
         SDL_WarpMouseInWindow(window, wx, wy);
 }
 
@@ -814,7 +933,8 @@ void video_pump(void)
         case SDL_EVENT_FINGER_CANCELED:
             if (!SDL_ConvertEventToRenderCoordinates(renderer, &e))
                 break;
-            e.tfinger.y += lift;
+            e.tfinger.x -= pad.x;
+            e.tfinger.y += lift - pad.y;
             /* a tap on the focused field brings back the keyboard the player closed */
             if (e.type == SDL_EVENT_FINGER_DOWN && text_field.w > 0 && !SDL_ScreenKeyboardShown(window) &&
                 SDL_PointInRect(&(SDL_Point){(int)e.tfinger.x, (int)e.tfinger.y}, &text_field))
@@ -849,7 +969,8 @@ void video_pump(void)
             break;
         case SDL_EVENT_MOUSE_MOTION:
             SDL_ConvertEventToRenderCoordinates(renderer, &e);
-            window_mouse_move(clamp_i((int)e.motion.x, mode_w), clamp_i((int)(e.motion.y + lift), mode_h));
+            window_mouse_move(clamp_i((int)(e.motion.x - pad.x), mode_w),
+                              clamp_i((int)(e.motion.y + lift - pad.y), mode_h));
             break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN:
         case SDL_EVENT_MOUSE_BUTTON_UP: {
@@ -857,7 +978,8 @@ void video_pump(void)
             int b = e.button.button == SDL_BUTTON_LEFT ? 0 : e.button.button == SDL_BUTTON_RIGHT ? 1
                     : e.button.button == SDL_BUTTON_MIDDLE ? 2 : -1;
             SDL_ConvertEventToRenderCoordinates(renderer, &e);
-            window_mouse_move(clamp_i((int)e.button.x, mode_w), clamp_i((int)(e.button.y + lift), mode_h));
+            window_mouse_move(clamp_i((int)(e.button.x - pad.x), mode_w),
+                              clamp_i((int)(e.button.y + lift - pad.y), mode_h));
             window_mouse_button(b, e.type == SDL_EVENT_MOUSE_BUTTON_DOWN);
             break;
         }

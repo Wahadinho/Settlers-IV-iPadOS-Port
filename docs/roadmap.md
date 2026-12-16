@@ -19,6 +19,9 @@ add what a commit leaves open. Measurements are in
 - [x] Play, pinch zoom, text input and save/load on an arm64 phone
 - [x] The [screen keyboard](android.md#controls) opens for a focused game text field, Enter takes the text, and the picture moves up above the keyboard
 - [ ] Verify the keyboard and the moved picture on a phone and a tablet
+- [x] The graphics panel's sizes fill the screen, the display mode is left out, and a size saved before becomes the row of the nearest height
+- [x] The picture stays beside a camera cutout (Android 11 and later)
+- [ ] Verify on a phone and a tablet: the sizes, the cutout before and after turning the device
 - [ ] Move the picture above the keyboard on Android 10 too (no IME insets there)
 - [x] Updates between signed CI builds, signed as in ReSettlered II
 - [ ] LAN play on Android

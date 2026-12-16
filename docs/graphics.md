@@ -20,6 +20,10 @@ without them the game breaks on a modern screen.
   1024x768 and 1280x1024, three at a time as radios with arrows to page.
   Then the display mode (fullscreen, borderless window, window), then one
   renderer switch (card or software) with texture quality and filtering.
+- On Android every size fills the screen: its own and smaller ones of
+  its shape down to 600 lines, where a smaller one shows the map larger
+  and draws fewer pixels. The display mode is left out, and the picture
+  stays beside a camera cutout ([On Android](#on-android)).
 - Size and display mode take effect with Apply, at once, also in a
   running game; the rest at once as in the original.
 - Without a chosen size the game's mode 3 is the monitor's own mode
@@ -66,9 +70,10 @@ GfxEngine turns it into a size in `f_18c10520` with a table: 0 640x480,
 hooks 0x18c106c7, after the table, and turns mode 3 into the size in
 `settings.ini`. Apply writes `Screenmode = 3` through the game's own
 settings (0x7b8d88, then `f_004bf870`, which writes
-`Config/GameSettings.cfg`). Without a chosen size mode 3 becomes the
-monitor's own mode (`video_desktop_size`), 1280x1024 only when SDL's
-video is not running. A headless run on Linux with the card reports
+`Config/GameSettings.cfg`). The size comes from `video_game_size` in
+`runtime/video.c`: without a chosen size mode 3 becomes the monitor's
+own mode (`video_desktop_size`), 1280x1024 only when SDL's video is not
+running. A headless run on Linux with the card reports
 SDL's stand-in display, 1024x768.
 
 The game's default for `Screenmode` is 1 (`f_004e74f0`). `display.c`
@@ -106,7 +111,8 @@ and turns it off when nothing is left, by width 0.
 `display_mode` 0 is exclusive fullscreen in the closest mode SDL has,
 1 borderless over the desktop, 2 a window the size of the mode (scaled
 as the window was before). Unset, the window
-behaves as before: it keeps the size it opened with.
+behaves as before: it keeps the size it opened with. On Android it does
+nothing.
 With a chosen size (`display_width`, `display_height`) that size counts
 for every mode, also the menus' 800x600, which are scaled into it:
 fullscreen keeps its mode and the window its
@@ -121,6 +127,21 @@ would not be sharper, only smaller at 1:1.
 `video_display_modes` gives the panel its sizes: the game's three and
 the monitor's own from 800x600 on, smallest first. Headless, the
 stand-in display adds none, so only the game's three are there.
+
+### On Android
+
+Android has one screen mode and no window, and SDL lists no modes, so
+`runtime/video.c` makes the sizes and `display.c` leaves the display
+mode out (`video_has_window_modes`).
+
+| What | How |
+|---|---|
+| Room | the window's pixels without a camera cutout's strips, which the activity reports from its insets on Android 11 and later; on Android 10 the system keeps the window beside the cutout |
+| Rows | the room's own size and the heights 600, 720, 900, 1080, 1200, 1440, 1600 and 2160 below it, as wide as the room's shape gives, rounded down to a multiple of 4; a room under 600 lines gets the 600-line row, scaled down |
+| No size chosen | the room's own size (`video_desktop_size`) |
+| A saved size | the row of the nearest height (`video_game_size`), so a 4:3 size chosen before, or one saved on another screen, fills this one |
+| Panel | the display mode's title, radios and labels hidden (`SetControlVisibility`) and parked in the free lines below Apply, since a hidden control is drawn as the background over its place; Graphics and Apply move up 87 lines; Apply writes no `display_mode` |
+| Cutout | where plain letterboxing would put the frame under the cutout, its strip is added to SDL's logical size and the frame drawn beside it; touch, the mouse and the keyboard's lift take it off again; checked every frame, so a turned phone moves the frame to the other side |
 
 ### The panel
 
@@ -268,8 +289,8 @@ With `map_under_panel` off the map starts right of the bar.
 
 | Where | Key | Meaning |
 |---|---|---|
-| `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 is the monitor's own mode (1024x768 headless) |
-| `settings.ini` | `display_mode` | 0 fullscreen, 1 borderless, 2 window; unset, the window as before |
+| `settings.ini` | `display_width`, `display_height` | the size for mode 3; unset, mode 3 is the monitor's own mode (1024x768 headless); on Android the row of the nearest height |
+| `settings.ini` | `display_mode` | 0 fullscreen, 1 borderless, 2 window; unset, the window as before; not written on Android |
 | `settings.ini` | `ui_scale` | the in-game GUI in percent, default 200 on Android and 100 elsewhere |
 | `settings.ini` | `sharp_scaling` | 1 (unset): enlarged GUI as sharp bilinear; 0: nearest |
 | `settings.ini` | `whole_panel` | 1 (unset): only whole boxes; 0: as in the original |
@@ -331,6 +352,10 @@ With `map_under_panel` off the map starts right of the bar.
 - Texts in another language: `--set game_language=N` (2 French, 3
   Spanish, 5 Polish, 11 Hungarian, 13 Czech), or inside the game in
   ReSettlered IV's Settings (the next start applies it).
+- The Android panel on the desktop: a throwaway `return false` in
+  `video_has_window_modes` and the panel chain above; Display is gone,
+  Graphics follows Resolution and nothing shows below Apply. The rows
+  and the cutout need a device.
 - Paging needs more than three sizes; headless has only three. For the
   test a throwaway line in `video_display_modes` added four invented
   modes.

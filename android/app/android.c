@@ -131,6 +131,25 @@ JNIEXPORT void JNICALL Java_io_github_fthomys_resettlered4_ResettleredActivity_k
 
 float android_keyboard_cover(void) { return (float)SDL_GetAtomicInt(&keyboard_cover) / 10000; }
 
+static SDL_AtomicInt cutout[4];
+
+JNIEXPORT void JNICALL Java_io_github_fthomys_resettlered4_ResettleredActivity_cutoutChanged(
+    JNIEnv *env, jclass cls, jint left, jint top, jint right, jint bottom)
+{
+    SDL_SetAtomicInt(&cutout[0], left);
+    SDL_SetAtomicInt(&cutout[1], top);
+    SDL_SetAtomicInt(&cutout[2], right);
+    SDL_SetAtomicInt(&cutout[3], bottom);
+}
+
+void android_cutout(int *left, int *top, int *right, int *bottom)
+{
+    *left = SDL_GetAtomicInt(&cutout[0]);
+    *top = SDL_GetAtomicInt(&cutout[1]);
+    *right = SDL_GetAtomicInt(&cutout[2]);
+    *bottom = SDL_GetAtomicInt(&cutout[3]);
+}
+
 static void pointer_file(char *out, size_t n)
 {
     snprintf(out, n, "%s/data-folder.txt", SDL_GetAndroidInternalStoragePath());
