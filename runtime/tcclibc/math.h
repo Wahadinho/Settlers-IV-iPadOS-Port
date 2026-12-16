@@ -5,6 +5,8 @@ double fabs(double), sqrt(double), sin(double), cos(double), tan(double);
 double atan2(double, double), exp2(double), log2(double), remainder(double, double);
 double frexp(double, int *), ldexp(double, int), scalbn(double, int);
 int ilogb(double);
+float floorf(float), fabsf(float), sqrtf(float), fminf(float, float), fmaxf(float, float);
+long lroundf(float);
 
 /* classification in plain C, as TinyCC has no builtins */
 #define NAN (0.0F / 0.0F)

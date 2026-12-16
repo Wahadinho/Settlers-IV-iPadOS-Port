@@ -46,12 +46,12 @@ static const struct {
     S(discord_scene) S(gstr)
     S(render_on_gpu) S(ddraw_gpu_outline) S(vfs_lookup) S(vfs_lookup_game) S(vfs_write_path) S(vfs_delete)
     S(settings_set) S(guest_alloc) S(guest_free) S(guest_call) S(rt_build_line) S(video_game_menu) S(video_display_modes) S(video_mode_size) S(video_show_as_chosen) S(video_desktop_size) S(video_text_field) S(ddraw_keep_rect) S(ddraw_put_back_rect)
-    S(window_cursor) S(opt)
+    S(ddraw_overlay) S(window_cursor) S(opt)
     /* C library, as declared in runtime/tcclibc */
     S(memcpy) S(memmove) S(memset) S(memcmp) S(strlen) S(strcmp) S(strstr) S(strchr) S(atoi) S(snprintf)
-    S(fopen) S(fread) S(fwrite) S(fclose) S(fflush)
+    S(malloc) S(free) S(fopen) S(fread) S(fwrite) S(fclose) S(fflush)
     S(fabs) S(floor) S(ceil) S(trunc) S(nearbyint) S(sqrt) S(sin) S(cos) S(tan) S(atan2) S(exp2) S(log2)
-    S(remainder) S(frexp) S(ldexp)
+    S(remainder) S(frexp) S(ldexp) S(floorf) S(fabsf) S(sqrtf) S(fminf) S(fmaxf) S(lroundf)
 };
 #undef S
 #undef G
