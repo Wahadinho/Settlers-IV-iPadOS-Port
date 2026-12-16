@@ -4,6 +4,9 @@
 #include "patchlist.h"
 #include "rt.h"
 
+/* a touch this soon after a tap, and near it, drags with the left button: a selection frame */
+#define SECOND_TOUCH_MS 300
+
 typedef struct {
     SDL_FingerID id;
     float x, y;
@@ -11,16 +14,18 @@ typedef struct {
 
 static struct {
     Finger fingers[2];
-    int count;
-    bool dragging, ignore;
+    int count, button;          /* button: the one a drag holds */
+    bool dragging, ignore, second;
     float x, y, distance;
     Uint64 down;
+    Uint64 tap_up;              /* the last left click by a tap, and where */
+    float tap_x, tap_y;
 } touch;
 
 static void release_drag(void)
 {
     if (touch.dragging)
-        window_mouse_button(1, false);
+        window_mouse_button(touch.button, false);
     touch.dragging = false;
 }
 
@@ -29,6 +34,7 @@ void android_cancel_touch(void)
     release_drag();
     touch.count = 0;
     touch.ignore = false;
+    touch.tap_up = 0;
 }
 
 /* SDL converts normalized touch coordinates through the same letterbox as the mouse. */
@@ -55,6 +61,9 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
             touch.x = f->x;
             touch.y = f->y;
             touch.ignore = false;
+            touch.second = touch.tap_up && f->timestamp - touch.tap_up < SDL_MS_TO_NS(SECOND_TOUCH_MS) &&
+                           hypotf(f->x - touch.tap_x, f->y - touch.tap_y) < h / 10.f;
+            touch.tap_up = 0;
             window_mouse_move((int)f->x, (int)f->y);
         } else {
             release_drag();
@@ -75,6 +84,12 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
             int button = f->timestamp - touch.down >= SDL_MS_TO_NS(450) ? 1 : 0;
             window_mouse_button(button, true);
             window_mouse_button(button, false);
+            /* a double tap stays two clicks; only a single tap starts the gesture */
+            if (button == 0 && !touch.second) {
+                touch.tap_up = f->timestamp;
+                touch.tap_x = touch.x;
+                touch.tap_y = touch.y;
+            }
         }
         touch.fingers[i] = touch.fingers[--touch.count];
         return;
@@ -97,8 +112,11 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
             touch.distance = patch_on(P_WHEEL_ZOOM) ? touch.distance + delta / (120.f / 5 / 4) : d;
         }
     } else if (!touch.ignore) {
+        /* on the map the right button scrolls it; after a tap, or on the GUI (sliders, the
+         * minimap, the side panel's bar), the left button drags */
         if (!touch.dragging && hypotf(a->x - touch.x, a->y - touch.y) > h / 60.f) {
-            window_mouse_button(1, true);
+            touch.button = touch.second || video_on_gui((int)touch.x, (int)touch.y) ? 0 : 1;
+            window_mouse_button(touch.button, true);
             touch.dragging = true;
         }
         if (touch.dragging)

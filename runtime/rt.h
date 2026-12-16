@@ -318,6 +318,10 @@ void video_mode_size(int *w, int *h);
 bool video_game_size(int *w, int *h);
 /* false where fullscreen, borderless and window mean nothing (Android) */
 bool video_has_window_modes(void);
+/* patches/s4/panel.c tells whether a point of the frame lies on the game's GUI, where a touch
+ * drag holds the left button instead of scrolling the map */
+void video_gui_test(bool (*on_gui)(int x, int y));
+bool video_on_gui(int x, int y);
 /* show a frame of RGB565 pixels from guest memory */
 void video_present_rgb565(uint32_t pixels, int pitch, int w, int h);
 /* show a frame the card drew (the Direct3D path) */

@@ -34,6 +34,7 @@ static SDL_Rect text_field;
 static float lift;
 /* Android: frame pixels left of and above the frame, a camera cutout's strip kept black */
 static SDL_FPoint pad;
+static bool (*gui_test)(int x, int y);
 static void fit_frame(bool again);
 static SDL_Texture *gpu_view;           /* last_gpu wrapped for the renderer */
 static GpuTex *gpu_view_of;
@@ -234,6 +235,10 @@ bool video_has_window_modes(void)
     return true;
 #endif
 }
+
+void video_gui_test(bool (*on_gui)(int x, int y)) { gui_test = on_gui; }
+
+bool video_on_gui(int x, int y) { return gui_test && gui_test(x, y); }
 
 int video_display_modes(int (*sizes)[2], int max)
 {

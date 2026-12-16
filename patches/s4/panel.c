@@ -514,4 +514,24 @@ void panel_view_end(void)
     WD(CAMERA_H, view_h);
 }
 
-MOD("whole_panel", NULL);
+/* A point of the frame on the game's GUI, where a touch drag holds the left button: the menus, a
+ * shown GUI surface but the tooltip, the scrolling column and its bar */
+static bool gui_at(int x, int y)
+{
+    if (!RD(MAP_HANDLER))
+        return true;
+    x = x * 100 / ui_percent(), y = y * 100 / ui_percent();
+    if (scroll_max() && x < PANEL_W + BAR_W && y < gui_lines())
+        return true;
+    for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++) {
+        uint32_t r = GFX_GUI_RECT + GFX_GUI_RECT_SIZE * i;
+        if (i != GUI_TOOLTIP_SURFACE && RB(GFX_GUI_SHOWN + i) && x >= (int)RD(r) && y >= (int)RD(r + 4) &&
+            x < (int)RD(r + 8) && y < (int)RD(r + 12))
+            return true;
+    }
+    return false;
+}
+
+static void init(void) { video_gui_test(gui_at); }
+
+MOD("whole_panel", init);

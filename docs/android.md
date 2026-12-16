@@ -10,7 +10,9 @@ See the [roadmap](roadmap.md#android-experimental) for open device tests.
 |---|---|
 | Tap | Left click |
 | Hold for at least 450 ms and release | Right click |
-| Drag with one finger | Scroll the map with the right mouse button |
+| Drag with one finger on the map | Scroll the map with the right mouse button |
+| Tap, then touch again within 300 ms and drag | Draw a selection frame with the left button, as with a mouse; two taps stay two clicks |
+| Drag on the side panel, a game window or in the menus | Drag with the left button: sliders, the minimap, the side panel's scroll bar |
 | Pinch or spread two fingers | Zoom in the game's own steps, one for every 4 pixels the fingers' distance changes, as dragging with both buttons; with **Fine wheel zoom** off, a wheel notch for every 18 % |
 | Tap a text field (save name, player name, chat) | Open the keyboard; tap the field again if it was closed |
 | Enter on the keyboard | Take the text (the save name saves) and close the keyboard |

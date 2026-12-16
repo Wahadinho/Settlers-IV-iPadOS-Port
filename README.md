@@ -178,7 +178,8 @@ Intel Mac yet.
    **Game folder…** also accepts a folder containing `Exe/S4_Main.exe`.
 4. Wait for the import and compilation to finish, then tap **Play**.
    Tap to click, hold and release for a right click, drag to scroll
-   and pinch to zoom. Tap a text field to type, Enter takes the text.
+   and pinch to zoom. Tap, then touch again and drag to select with a
+   frame. Tap a text field to type, Enter takes the text.
    See [Android](docs/android.md) for the controls and updates.
 
 ## Common problems

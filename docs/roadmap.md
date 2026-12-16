@@ -21,7 +21,8 @@ add what a commit leaves open. Measurements are in
 - [ ] Verify the keyboard and the moved picture on a phone and a tablet
 - [x] The graphics panel's sizes fill the screen, the display mode is left out, and a size saved before becomes the row of the nearest height
 - [x] The picture stays beside a camera cutout (Android 11 and later)
-- [ ] Verify on a phone and a tablet: the sizes, the cutout before and after turning the device
+- [x] Tap, then touch again and drag draws a selection frame (issue 17); a drag on the GUI holds the left button
+- [ ] Verify on a phone and a tablet: the sizes, the cutout before and after turning the device, the selection frame, dragging sliders and the minimap
 - [ ] Move the picture above the keyboard on Android 10 too (no IME insets there)
 - [x] Updates between signed CI builds, signed as in ReSettlered II
 - [ ] LAN play on Android
