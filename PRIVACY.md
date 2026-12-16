@@ -9,7 +9,7 @@ stay in your local networks ([LAN games](#lan-games)).
 | The standalone launcher starts with updates enabled | `api.github.com` | checks the package's chosen channel for a new release |
 | You press **Update** on desktop | `github.com` (release downloads) | downloads the new package |
 | You open an Android update | your browser | opens the APK download on GitHub |
-| You press a button that opens a web page (another ReSettlered project, a release's page) | your browser | opens the page |
+| You press a button that opens a web page (GitHub, Join Discord, another ReSettlered project, a release's page) | your browser | opens the page |
 
 Each request the launcher sends carries the program's name, `ReSettlered4`, as its user
 agent. GitHub sees your IP address, as with any website; its own privacy

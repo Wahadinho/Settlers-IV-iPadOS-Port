@@ -149,6 +149,7 @@ static const char *const texts[T_COUNT] = {
     [T_AS_INSTALLED] = "As installed: %s",
     [T_UPDATE_AVAILABLE] = "ReSettlered IV %s is available.",
     [T_UPDATE_BUTTON] = "Update",
+    [T_UPDATE_VERSION] = "%s is available.",
     [T_UPDATE_TITLE] = "Updating ReSettlered IV",
     [T_UPDATE_TEXT] = "Downloading and installing version %s. ReSettlered IV restarts when it is done.",
     [T_UPDATE_AMOUNT] = "%.1f of %.1f MB (%d %%)",
@@ -172,6 +173,7 @@ static const char *const texts[T_COUNT] = {
     [T_PROJECT_S2] = "The Settlers II Gold Edition, recompiled into a native program the same way as "
         "ReSettlered IV.",
     [T_PROJECT_OPEN] = "Open on GitHub",
+    [T_DISCORD] = "Join Discord",
 };
 
 const Language language_en = {"en", "English", 0, false, texts};

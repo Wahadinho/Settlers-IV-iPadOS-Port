@@ -154,6 +154,7 @@ static const char *const texts[T_COUNT] = {
     [T_AS_INSTALLED] = "Wie installiert: %s",
     [T_UPDATE_AVAILABLE] = "ReSettlered IV %s ist verfügbar.",
     [T_UPDATE_BUTTON] = "Aktualisieren",
+    [T_UPDATE_VERSION] = "%s ist verfügbar.",
     [T_UPDATE_TITLE] = "ReSettlered IV wird aktualisiert",
     [T_UPDATE_TEXT] = "Version %s wird heruntergeladen und installiert. Danach startet ReSettlered IV neu.",
     [T_UPDATE_AMOUNT] = "%.1f von %.1f MB (%d %%)",
@@ -178,6 +179,7 @@ static const char *const texts[T_COUNT] = {
     [T_PROJECT_S2] = "Die Siedler II Gold Edition, auf dieselbe Weise wie ReSettlered IV in ein natives "
         "Programm übersetzt.",
     [T_PROJECT_OPEN] = "Auf GitHub öffnen",
+    [T_DISCORD] = "Discord beitreten",
 };
 
 const Language language_de = {"de", "Deutsch", '.', true, texts};

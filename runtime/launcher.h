@@ -121,6 +121,7 @@ typedef enum {
     T_GAME_LANGUAGE_TITLE,
     T_AS_INSTALLED,         /* %s: the copy's own language */
     T_UPDATE_AVAILABLE,     /* %s: the version */
+    T_UPDATE_VERSION,       /* %s: the version, under the game look's Update */
     T_UPDATE_BUTTON,
     T_UPDATE_TITLE,
     T_UPDATE_TEXT,          /* %s: the version */
@@ -141,6 +142,7 @@ typedef enum {
     T_PROJECTS_TITLE,
     T_PROJECT_S2,
     T_PROJECT_OPEN,
+    T_DISCORD,              /* the main page's button to the project's Discord server */
     T_COUNT
 } Text;
 

@@ -146,6 +146,8 @@ card is usable or `software_render` is on.
       owner tests it in a window
 - [x] [Discord status](../PRIVACY.md#discord) with the main menu, game
       type, map and time played, with a switch in the launcher and the game
+- [x] Join Discord on the launcher's main page and in the README; with the
+      game's pictures Update gets its own row under it
 - [x] The 800x600 menus scaled into the chosen size with SDL's pixel art
       mode, so fullscreen does not switch modes between menu and map
 - [x] A build from uncommitted changes translates once after each build,
@@ -243,6 +245,7 @@ card is usable or `software_render` is on.
 - [x] RecompLauncher Easy Setup, settings and portable release packages
 - [x] RecompLauncher takes GOG's offline installer (.exe) as well as the
       installed folder
+- [ ] An entry on recomp.fyi (`.recomp.json`, as ReSettlered II has)
 - [x] Nix flake: package, `nix run` (launcher, setup, play), devShell,
       Home Manager module ([nix.md](nix.md))
 - [ ] The Nix package with a real game: setup, hot module, play; aarch64

@@ -12,3 +12,4 @@
 - [side panel](decision-side-panel.md): whole_panel by default; panel_scroll (off by default, exactly the original when off) scrolls with a bar in the mockup's style
 - [Android data folder](decision-android-data-folder.md): chosen shared folder written directly with all files access, game/gen private, keep-in-app fallback; mirroring rejected
 - [Android keyboard](decision-android-keyboard.md): opens by itself for the focused game text field, picture moves up above it; no keyboard button
+- [Discord button](decision-discord-button.md): Join Discord under GitHub; Update gets its own row under it in the game look; short labels for 161 px buttons

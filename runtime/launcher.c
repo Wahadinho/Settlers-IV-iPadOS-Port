@@ -148,8 +148,9 @@ static int next_game_language(void)
 /* The game's menu pictures (s4pics.c); without them the pages draw their own
  * look. The windows' scroll and bars are drawn (drawn.c) until the game's are known. */
 #define MAIN_BUTTONS 6
-#define MENU_PICTURES (MAIN_BUTTONS + 1) /* and the one of this project's page */
+#define MENU_PICTURES (MAIN_BUTTONS + 2) /* and the ones of this project's page and Discord */
 #define PROJECT_URL "https://github.com/fthomys/ReSettlered4"
+#define DISCORD_URL "https://discord.gg/wuhdSvaYra"
 static struct {
     bool ok;
     SDL_Texture *main, *sub, *button[MENU_PICTURES][2], *bar[2], *gem[2][2], *roll, *page, *rod;
@@ -984,7 +985,7 @@ static void load_game_pictures(void)
     picture_free(&main_pic);
     picture_free(&sub_pic);
     /* the main menu's buttons, each with its pressed picture after it */
-    static const int buttons[MENU_PICTURES] = {194, 196, 198, 200, 202, 208, 204};
+    static const int buttons[MENU_PICTURES] = {194, 196, 198, 200, 202, 208, 204, 206};
     for (int i = 0; i < MENU_PICTURES; i++)
         for (int k = 0; k < 2; k++)
             ok = ok && (pics.button[i][k] = picture_texture(buttons[i] + k));
@@ -1449,22 +1450,9 @@ static void page_update(void)
     ui_ink(false);
 }
 
-/* On the main page under the buttons: the newer version, Update where this package can
- * replace itself, and its release's page in any case (owner, 2026-12-07) */
-static void update_offer(float x, float y, float w, float bottom, bool game_look)
+/* Update on either main page (owner, 2026-12-07) */
+static void update_go(void)
 {
-    if (update_state() != UPD_AVAILABLE)
-        return;
-    char line[200];
-    snprintf(line, sizeof line, tr(T_UPDATE_AVAILABLE), update_version());
-    y += 4 + ui_paragraph(FONT_SMALL, x, y, w, game_look ? UI_GAME_YELLOW : UI_GOLD, line);
-    if (y + 30 > bottom)
-        return;
-    const char *label = tr(T_UPDATE_BUTTON);
-    bool hit = game_look ? ui_picture_button(x + 2, y, 161, 30, pics.button[1][0], pics.button[1][1], label)
-                         : ui_button(x, y, w, 28, label, BUTTON_BRONZE);
-    if (!hit || busy())
-        return;
     status[0] = 0;
     /* one button (owner, 2026-12-08): a package that cannot replace itself (the Windows zip, a
      * folder this user cannot write) gets the release's page with the download */
@@ -1474,6 +1462,18 @@ static void update_offer(float x, float y, float w, float bottom, bool game_look
     } else if (!SDL_OpenURL(update_page())) {
         show_error(tr(T_ERROR), SDL_GetError());
     }
+}
+
+/* the drawn main page's offer under the buttons: the newer version, Update below it */
+static void update_offer(float x, float y, float w, float bottom)
+{
+    if (update_state() != UPD_AVAILABLE)
+        return;
+    char line[200];
+    snprintf(line, sizeof line, tr(T_UPDATE_AVAILABLE), update_version());
+    y += 4 + ui_paragraph(FONT_SMALL, x, y, w, UI_GOLD, line);
+    if (y + 30 <= bottom && ui_button(x, y, w, 28, tr(T_UPDATE_BUTTON), BUTTON_BRONZE) && !busy())
+        update_go();
 }
 
 /* the drawn main page, for when the game's pictures cannot be read */
@@ -1512,11 +1512,24 @@ static void page_main_game(bool *quit)
                           "GitHub") &&
         !b && !SDL_OpenURL(PROJECT_URL))
         show_error(tr(T_ERROR), SDL_GetError());
-    float sy = 135 + 35 * 6 + 12;
-    show_status(548, sy, 168);
-    if (status[0])
-        sy += ui_paragraph_height(FONT_BODY, 168, status) + 8;
-    update_offer(548, sy, 168, 135 + 35 * 9 - 5, true);
+    if (ui_picture_button(550, 135 + 35 * 6, 161, 30, pics.button[MAIN_BUTTONS + 1][0],
+                          pics.button[MAIN_BUTTONS + 1][1], tr(T_DISCORD)) &&
+        !b && !SDL_OpenURL(DISCORD_URL))
+        show_error(tr(T_ERROR), SDL_GetError());
+    /* an update gets the row under Discord and its version below; the status follows where
+     * it still fits above Quit */
+    float sy = 135 + 35 * 7;
+    if (update_state() == UPD_AVAILABLE) {
+        if (ui_picture_button(550, sy, 161, 30, pics.button[1][0], pics.button[1][1], tr(T_UPDATE_BUTTON)) && !b)
+            update_go();
+        char line[200];
+        snprintf(line, sizeof line, tr(T_UPDATE_VERSION), update_version());
+        sy += 34 + ui_paragraph(FONT_SMALL, 548, sy + 34, 168, UI_GAME_YELLOW, line) + 6;
+    } else {
+        sy += 12;
+    }
+    if (status[0] && sy + ui_paragraph_height(FONT_BODY, 168, status) <= 135 + 35 * 9 - 5)
+        show_status(548, sy, 168);
     /* where and as the game writes its copyright line */
     ui_text(FONT_TINY, 176, 584, UI_GAME_YELLOW, rt_build_line(language->date_separator));
 }
@@ -1553,16 +1566,19 @@ static void page_main(bool *quit)
     if (ui_button(COL_X, COL_Y + 5 * COL_STEP, COL_W, COL_H, "GitHub", BUTTON_BRONZE) && !b &&
         !SDL_OpenURL(PROJECT_URL))
         show_error(tr(T_ERROR), SDL_GetError());
+    if (ui_button(COL_X, COL_Y + 6 * COL_STEP, COL_W, COL_H, tr(T_DISCORD), BUTTON_BRONZE) && !b &&
+        !SDL_OpenURL(DISCORD_URL))
+        show_error(tr(T_ERROR), SDL_GetError());
     if ((ui_button(COL_X, COL_Y + 9 * COL_STEP, COL_W, COL_H, tr(T_QUIT), BUTTON_RED) || ui_key(SDLK_ESCAPE)) && !b)
         *quit = true;
     char line[2300];
     snprintf(line, sizeof line, tr(T_GAME_AT), game_path);
     ui_paragraph(FONT_SMALL, 56, 460, 440, UI_MUTED, line);
-    float sy = COL_Y + 6 * COL_STEP + 10;
+    float sy = COL_Y + 7 * COL_STEP + 10;
     show_status(COL_X - 20, sy, COL_W + 40);
     if (status[0])
         sy += ui_paragraph_height(FONT_BODY, COL_W + 40, status) + 8;
-    update_offer(COL_X, sy, COL_W, COL_Y + 9 * COL_STEP - 6, false);
+    update_offer(COL_X, sy, COL_W, COL_Y + 9 * COL_STEP - 6);
     version_line(28, UI_H - 26);
 }
 

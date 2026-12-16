@@ -78,7 +78,7 @@ wooden bars.
 
 | Page | What it holds |
 |---|---|
-| Main | the game's main menu: Play, Settings, Patches, Tools, Other projects, GitHub (the project's page), and Quit where the game has Exit; the line with system, version (in a release the version with the revision in brackets) and the build's date and time in UTC where the game writes its copyright |
+| Main | the game's main menu: Play, Settings, Patches, Tools, Other projects, GitHub (the project's page), Join Discord (the project's server), Update when there is one ([Updates](#updates)), and Quit where the game has Exit; the line with system, version (in a release the version with the revision in brackets) and the build's date and time in UTC where the game writes its copyright |
 | Settings | language, game language, drawing (graphics card or software), log level (normal, detailed `-v`, everything `-v -v`), show frame rate, VSync, interface size (`ui_scale`, [graphics.md](graphics.md#the-interface-size)), [Discord status](../PRIVACY.md#discord), update channel |
 | Patches | the patches of `runtime/patchlist.h` in ink on the game's parchment, as many as the sheet holds |
 | Tools | another game folder, unpacking a GOG installer, translating again, opening the saved games, the data folder and the log, checking for updates; on Android the data folder and changing it ([android.md](android.md#data-folder)) in place of the three folders to open |
@@ -256,9 +256,12 @@ without it, built from the source, never looks.
   system's `curl` fetches; the update page shows MB loaded, percent, MB/s
   and the time left. The asset's `sha256` from the same answer is checked
   before anything is run, where GitHub gives one.
-- One Update button. Windows runs the installer silently over the
-  installed program (only where `unins000.exe` lies beside it). Linux
-  renames a new AppImage over `$APPIMAGE`, or unpacks the tar.gz beside
+- One Update button on the main page. With the game's pictures it is a
+  menu button in the row under Join Discord, the version below it; the
+  drawn page shows the version under its buttons and Update below that.
+  Windows runs the installer silently over the installed program (only
+  where `unins000.exe` lies beside it). Linux renames a new AppImage over
+  `$APPIMAGE`, or unpacks the tar.gz beside
   the program's folder and swaps the folders; the old AppImage and folder
   stay as `.old` until the new version has started. macOS swaps the app
   from the DMG. Where the package cannot replace itself (the zip, a folder
