@@ -4,6 +4,20 @@ What changed for players in each release, built from the commits between
 the release tags. The packages are on the
 [releases page](https://github.com/fthomys/ReSettlered4/releases).
 
+## v1.2.2 (2026-12-16)
+
+- **Scrolling side panel** on the Patches page: when the side panel is
+  taller than the screen, all its boxes stay open and everything below
+  the minimap scrolls, with a bar beside the panel or the mouse wheel
+  over it ([#14](https://github.com/fthomys/ReSettlered4/issues/14)).
+  It is off by default; switched off, the game behaves exactly as
+  before.
+- On Android, tapping a text field (a save's name, your player name, the
+  chat) opens the keyboard. From Android 11 on, the picture moves up so
+  the field stays above the keyboard. Enter takes the text and closes
+  the keyboard, so Enter after a save's name saves the game. Back closes
+  an open keyboard; a third finger still shows or hides it anywhere.
+
 ## v1.2.1 (2026-12-15)
 
 - The mouse wheel zooms as in the original game again: five of the game's
