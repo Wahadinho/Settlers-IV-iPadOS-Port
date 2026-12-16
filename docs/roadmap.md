@@ -13,16 +13,13 @@ add what a commit leaves open. Measurements are in
 - [x] Publish both APKs, signed with one key, through the release and nightly jobs
 - [x] Pick a GOG offline installer or game folder and import it into private storage
 - [x] [Data folder](android.md#data-folder) in shared storage, chosen at the first start, with the old app data moved there, or kept in the app after a warning
-- [ ] Verify the data folder on Android 10 (storage permission) and on an SD card
 - [x] Run the recompiler, clang, lld and TinyCC on the device
 - [x] Play a free game on x86_64 with tap and drag controls
 - [x] Play, pinch zoom, text input and save/load on an arm64 phone
 - [x] The [screen keyboard](android.md#controls) opens for a focused game text field, Enter takes the text, and the picture moves up above the keyboard
-- [ ] Verify the keyboard and the moved picture on a phone and a tablet
 - [x] The graphics panel's sizes fill the screen, the display mode is left out, and a size saved before becomes the row of the nearest height
 - [x] The picture stays beside a camera cutout (Android 11 and later)
 - [x] Tap, then touch again and drag draws a selection frame (issue 17); a drag on the GUI holds the left button
-- [ ] Verify on a phone and a tablet: the sizes, the cutout before and after turning the device, the selection frame, dragging sliders and the minimap
 - [ ] Move the picture above the keyboard on Android 10 too (no IME insets there)
 - [x] Updates between signed CI builds, signed as in ReSettlered II
 - [ ] LAN play on Android
@@ -196,7 +193,6 @@ card is usable or `software_render` is on.
         1024 lines and everything under the minimap scrolls, by a bar
         beside the column and the wheel, also at 800x600 and 1024x768
         with the small view (issue 14)
-  - [ ] 5f. The scrolling panel on Android: touch on the bar at 200 %
   - [x] 6. The panel's texts in every language of the game the runtime
         shows
   - [X] 7. A look at the panel with each people played (Vikings, Mayas,

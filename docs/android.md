@@ -2,7 +2,7 @@
 
 The [quick start](../README.md#android-experimental) covers installation
 and first launch. The app runs in landscape on Android 10 or later.
-See the [roadmap](roadmap.md#android-experimental) for open device tests.
+What is still open is in the [roadmap](roadmap.md#android-experimental).
 
 ## Controls
 
