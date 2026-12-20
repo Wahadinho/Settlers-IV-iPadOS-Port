@@ -26,7 +26,7 @@ the release tags. The packages are on the
 ## v1.2.4 (2026-12-16)
 
 - The launcher's main page has a **Join Discord** button under GitHub. It
-  opens the project's [Discord server](https://discord.gg/wuhdSvaYra).
+  opens the project's [Discord server](https://discord.gg/8hA4rgVzBG).
 - When there is an update, **Update** is a button of its own in the main
   menu, in the row under Join Discord, with the new version below it.
 

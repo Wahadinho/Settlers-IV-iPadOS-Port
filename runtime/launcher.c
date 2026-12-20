@@ -150,7 +150,7 @@ static int next_game_language(void)
 #define MAIN_BUTTONS 6
 #define MENU_PICTURES (MAIN_BUTTONS + 2) /* and the ones of this project's page and Discord */
 #define PROJECT_URL "https://github.com/fthomys/ReSettlered4"
-#define DISCORD_URL "https://discord.gg/wuhdSvaYra"
+#define DISCORD_URL "https://discord.gg/8hA4rgVzBG"
 static struct {
     bool ok;
     SDL_Texture *main, *sub, *button[MENU_PICTURES][2], *bar[2], *gem[2][2], *roll, *page, *rod;

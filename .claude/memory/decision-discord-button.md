@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-The owner chose (2026-12-16) a Join Discord button (https://discord.gg/wuhdSvaYra) on the main page of both ReSettlered launchers, in the README's link line, as a badge and under Reporting problems. In ReSettlered IV it takes row 6 under GitHub with the game's free picture 206.
+The owner chose (2026-12-16) a Join Discord button (https://discord.gg/8hA4rgVzBG) on the main page of both ReSettlered launchers, in the README's link line, as a badge and under Reporting problems. In ReSettlered IV it takes row 6 under GitHub with the game's free picture 206.
 
 That left no room for the update text and button above Quit, so the owner chose: Update is a menu button of its own in row 7, the version in small text below it (`T_UPDATE_VERSION`, without "ReSettlered IV"). Rejected: hiding Discord while an update waits, a one-line hint, Discord only in the Other projects window.
 
