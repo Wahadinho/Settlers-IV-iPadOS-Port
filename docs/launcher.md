@@ -190,7 +190,9 @@ while the game is played.
 `.github/workflows/build.yml` builds `make tcc` and packs it with
 `tools/package.sh` (`make dist` does the same locally). Every push to
 `main` replaces the pre-release `nightly`; a tag `v*` makes a release, one
-with a hyphen (`v0.2.0-rc1`) a pre-release. Each package build compiles
+with a hyphen (`v0.2.0-rc1`) a pre-release. A release is posted in
+`#rs4-releases` on Discord, through the webhook in the secret
+`DISCORD_RELEASES`; a pre-release is not. Each package build compiles
 and links a small module with the bundled compiler before archiving.
 Every job stops after 20 minutes.
 
