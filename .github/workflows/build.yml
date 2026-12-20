@@ -470,7 +470,7 @@ jobs:
         env:
           WEBHOOK: ${{ secrets.DISCORD_RELEASES }}
           VERSION: ${{ needs.version.outputs.version }}
-          ROLE: '1582767203353100368'
+          ROLE: '1584212538847920141'
         run: |
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$VERSION"
           printf '{"content": "<@&%s> ReSettlered IV %s is out.\\n%s", "allowed_mentions": {"roles": ["%s"]}}' \
