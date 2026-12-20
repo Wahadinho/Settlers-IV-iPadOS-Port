@@ -1,0 +1,13 @@
+.DS_Store
+upstream/
+build/
+build-ios/
+orig/
+gen/
+*.ipa
+*.app
+*.log
+ios/Resources/*.jpg
+ios/Resources/*.jpeg
+ios/Resources/*.ttf
+ios/Assets.xcassets/AppIcon.appiconset/*.png

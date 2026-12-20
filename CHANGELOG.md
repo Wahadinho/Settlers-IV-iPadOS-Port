@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to the **Settlers IV — iPadOS Port** are documented in this file.
+
+## — 2026-12-20
+
+### Added
+- **Native iPadOS ARM64 Port:** Static ahead-of-time recompilation build pipeline (`build_ios_ipa.sh`) targeting `arm64-apple-ios15.0` with Metal (`SDL_GPU`) rendering and zero runtime JIT requirements.
+- **Custom UIKit Frontend Launcher (`ios/ios_launcher.m`):**
+  - *Settlers IV*-inspired gold-and-wood interface using `Cinzel-Black` typography and a CoreImage-filtered background slideshow.
+  - Automatic detection of existing game data (`Exe/S4_Main.exe`) inside the app's `Documents` directory.
+  - Built-in GOG offline installer extraction (`inno_unpack`) with real-time megabyte and percentage progress tracking.
+  - Responsive layout scaling across all iPad screen sizes with a modular Touch Controls reference card.
+- **Mach-O ARM64 Coroutine Switch (`ios/switch_ios.S`):** Custom Darwin assembly context-switching (`_s4r_switch`) preserving callee-saved GPR and NEON registers without `<ucontext.h>`.
+- **iPadOS Game Mode & File Sharing (`ios/Info.plist`):** Configured `GCSupportsGameMode`, `LSApplicationCategoryType` (`public.app-category.games`), `UIFileSharingEnabled`, and `LSSupportsOpeningDocumentsInPlace` under bundle identifier `https://vrkutak.com.siv`.
+
+### Changed
+- **Page-Table Memory Allocation (`runtime/cpu.h`):** Enabled `rt_mem_pages` dynamic `mmap` allocation on `__IPHONEOS__` so the game runs reliably across all sideloading methods without requiring fixed 4 GiB high-memory reservations.
+- **Universal Retina 2x Resolution (`runtime/video.c`, `runtime/ui.c`):** Enabled `SDL_WINDOW_HIGH_PIXEL_DENSITY` so both 1x scaled modes and native 2x Retina resolutions appear in the in-game Resolution selector on every iPad model.
+- **Tuned RTS Multi-Touch Controls (`android/app/touch.c`):**
+  - Remapped **1-Finger Drag** to draw the unit Selection Box while protecting against accidental long-press Right Clicks.
+  - Remapped **2-Finger Drag** to smooth Camera Pan with a 48 px pinch deadzone to prevent unintended zooming.
+  - Added **2-Finger Tap** as an instant Right Click alternative alongside **1-Finger Hold (0.45s)**.
