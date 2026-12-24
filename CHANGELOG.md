@@ -2,6 +2,18 @@
 
 All notable changes to the **Settlers IV — iPadOS Port** are documented in this file.
 
+## Unreleased
+
+### Added
+- **Fold-away side panel (`hide_panel`):** The panel slides out at the left after 10 seconds without a touch. A golden grip at the edge or a double tap on a building brings it back. The minimap stays visible as a square at the top left.
+- **Crisper map (`fine_filter`, Metal only):** Enlarged landscape, buildings and settlers go through a Catmull-Rom filter in place of bilinear.
+- **Smoother figures (`smooth_figures`, Metal only):** Enlarged settlers and buildings get smooth edges (xBR) in place of steps.
+- **Rounded corners on iPhones:** The top of the side panel moves clear of the screen's corner and the camera; the room beside it is filled with the panel's own stone.
+- **120 Hz on iPhones (`ios/Info.plist`):** `CADisableMinimumFrameDurationOnPhone`.
+
+### Changed
+- **Touch on the interface (`android/app/touch.c`):** A finger resting on a button still presses it, and it may wander further before the touch counts as a drag.
+
 ## — 2026-12-20
 
 ### Added

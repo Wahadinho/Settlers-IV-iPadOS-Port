@@ -1,5 +1,5 @@
 diff --git a/android/app/touch.c b/android/app/touch.c
-index cd7c844..c870386 100644
+index cd7c844..04f9000 100644
 --- a/android/app/touch.c
 +++ b/android/app/touch.c
 @@ -4,9 +4,6 @@
@@ -23,7 +23,7 @@ index cd7c844..c870386 100644
 -    Uint64 tap_up;              /* the last left click by a tap, and where */
 -    float tap_x, tap_y;
 +    int count, button;
-+    bool dragging, panning, zooming, two_moved, ignore;
++    bool on_gui, dragging, panning, zooming, two_moved, ignore;
 +    float x, y, pan_x, pan_y, start_mid_x, start_mid_y, distance;
 +    Uint64 down, two_down;
  } touch;
@@ -55,9 +55,11 @@ index cd7c844..c870386 100644
  void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int h)
  {
      Finger *a = touch.fingers, *b = a + 1;
-@@ -61,14 +64,17 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
+@@ -60,15 +63,19 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
+             touch.down = f->timestamp;
              touch.x = f->x;
              touch.y = f->y;
++            touch.on_gui = video_on_gui((int)f->x, (int)f->y);
              touch.ignore = false;
 -            touch.second = touch.tap_up && f->timestamp - touch.tap_up < SDL_MS_TO_NS(SECOND_TOUCH_MS) &&
 -                           hypotf(f->x - touch.tap_x, f->y - touch.tap_y) < h / 10.f;
@@ -76,7 +78,7 @@ index cd7c844..c870386 100644
          }
          return;
      }
-@@ -78,17 +84,26 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
+@@ -78,17 +85,27 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
      if (i == touch.count)
          return;
      if (f->type == SDL_EVENT_FINGER_UP) {
@@ -108,13 +110,14 @@ index cd7c844..c870386 100644
 +            if (touch.dragging)
 +                release_drag();
 +            else if (!touch.ignore) {
-+                int button = f->timestamp - touch.down >= SDL_MS_TO_NS(450) ? 1 : 0;
++                /* a finger resting on a button still means the button; two fingers tap right there */
++                int button = !touch.on_gui && f->timestamp - touch.down >= SDL_MS_TO_NS(450) ? 1 : 0;
 +                window_mouse_button(button, true);
 +                window_mouse_button(button, false);
              }
          }
          touch.fingers[i] = touch.fingers[--touch.count];
-@@ -97,26 +112,44 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
+@@ -97,26 +114,44 @@ void android_touch(SDL_Window *window, const SDL_TouchFingerEvent *f, int w, int
      touch.fingers[i].x = SDL_clamp(f->x, 0, w - 1);
      touch.fingers[i].y = SDL_clamp(f->y, 0, h - 1);
      if (touch.count == 2) {
@@ -162,12 +165,969 @@ index cd7c844..c870386 100644
 -        if (!touch.dragging && hypotf(a->x - touch.x, a->y - touch.y) > h / 60.f) {
 -            touch.button = touch.second || video_on_gui((int)touch.x, (int)touch.y) ? 0 : 1;
 -            window_mouse_button(touch.button, true);
-+        if (!touch.dragging && hypotf(a->x - touch.x, a->y - touch.y) > h / 65.f) {
++        if (!touch.dragging && hypotf(a->x - touch.x, a->y - touch.y) > h / (touch.on_gui ? 30.f : 65.f)) {
 +            touch.button = 0;
 +            window_mouse_button(0, true);
              touch.dragging = true;
          }
          if (touch.dragging)
+diff --git a/patches/s4/gog/addr.h b/patches/s4/gog/addr.h
+index 6051111..daf3cc4 100644
+--- a/patches/s4/gog/addr.h
++++ b/patches/s4/gog/addr.h
+@@ -239,6 +239,7 @@
+ #define PANEL_SHORT_HEIGHT 600
+ /* the small view in screen pixels (y with the window's origin), as EnableCameraWindow keeps it;
+  * RenderFrame draws the view while the width is above 0 (0x18c05889) */
++#define CAMERA_X 0x18c39040u
+ #define CAMERA_Y 0x18c39044u
+ #define CAMERA_W 0x18c39048u
+ #define CAMERA_H 0x18c3904cu
+@@ -260,6 +261,7 @@
+ #define GFX_GUI_SRC 0x18c40d60u
+ #define GFX_GUI_SHOWN 0x18c40d50u
+ #define GFX_ENGINE_BACK 0x3cu
++#define GFX_ENGINE_GUI 0x110u            /* the wrappers of the GUI surfaces, 4 bytes each */
+ #define GUI_TOOLTIP_SURFACE 10u         /* GuiEngine's tooltip, put by the pointer */
+ /* f_18c08a40 makes the GUI surfaces for a game from the table at 0x18c33470, 0x1c bytes each: width
+  * and height for the classes up to 800x600, up to 1024x768 and larger, then the lowest class that
+diff --git a/patches/s4/panel.c b/patches/s4/panel.c
+index 13e8f8a..2633fd3 100644
+--- a/patches/s4/panel.c
++++ b/patches/s4/panel.c
+@@ -8,6 +8,7 @@
+ #include <string.h>
+ 
+ #include "addr.h"
++#include "host.h"
+ #include "patchlist.h"
+ 
+ /* the GUI set's format (docs/game-notes.md, GUI sets, dialogs and GUI surfaces) */
+@@ -127,6 +128,403 @@ static int scroll_max(void)
+ 
+ static void scroll_to(int v, int max) { offset = v < 0 ? 0 : v > max ? max : v; }
+ 
++static uint32_t open_dialog(uint32_t type, Rect *r);
++static bool inside(const Rect *r, int x, int y) { return x >= r->x0 && x < r->x1 && y >= r->y0 && y < r->y1; }
++static float clamp01(float t);
++
++/* A phone's rounded corner covers the icons at the top left. There the head (the minimap with its
++ * icons, down to its rim) moves right by the inset and the room beside it gets the panel's stone;
++ * the column under it stays at the screen's edge. With the camera at that side the column moves
++ * as well. GuiEngine keeps its layout: only the blits and the pointer change. */
++#define HEAD_END 172
++#define HEAD_SURFACE 0u
++#define HEAD_KEY 0xffff0000u     /* its colour key, blue, as ddraw_pixel gives it */
++#define TOP_SURFACES (1u << HEAD_SURFACE | 1u << 11 | 1u << 12)   /* and the boxes beside it */
++
++static int pointer_dx;          /* what GuiEngine's last pointer was moved left by */
++static bool pressed;
++
++int panel_inset(void)
++{
++    int px = video_panel_inset();
++    return RD(MAP_HANDLER) ? ((px < 0 ? -px : px) * 100 + ui_percent() - 1) / ui_percent() : 0;
++}
++
++static int column_inset(void) { return video_panel_inset() < 0 ? panel_inset() : 0; }
++
++static int surface_inset(uint32_t i)
++{
++    return i == GUI_TOOLTIP_SURFACE ? pointer_dx : TOP_SURFACES >> i & 1 ? panel_inset() : column_inset();
++}
++
++static bool surface_at(uint32_t i, int x, int y)
++{
++    uint32_t r = GFX_GUI_RECT + GFX_GUI_RECT_SIZE * i;
++    x -= surface_inset(i);
++    return i != GUI_TOOLTIP_SURFACE && RB(GFX_GUI_SHOWN + i) && x >= (int)RD(r) && y >= (int)RD(r + 4) &&
++           x < (int)RD(r + 8) && y < (int)RD(r + 12);
++}
++
++/* hide_panel: after HIDE_AFTER without a pointer on it the panel slides out at the left. A finger
++ * where it was catches it on the way. The
++ * minimap sets off with it, slows down and stays, as far from the corner as a rounded one asks
++ * for; on the way its golden frame opens from the head's slanted one to a rectangle around the
++ * whole picture, which stays as it is. The message window and the boxes at the top stay. The grip
++ * lies below the minimap and above a camera in the middle of the edge. */
++#define HIDE_AFTER 10000000u
++#define OUT_TIME 480000.f
++#define IN_TIME 400000.f
++#define SLIDING (PANEL_TYPES | 1u << HEAD_SURFACE | 1u << GUI_TOOLTIP_SURFACE)
++#define HEAD_W 281
++#define GRIP_Y 178              /* and what the minimap comes down */
++#define GRIP_W 22
++#define GRIP_H 40
++/* the minimap's picture in the head: its box, slanted by a column every two lines */
++#define MAP_X 15
++#define MAP_Y 8
++#define MAP_RIM 3.6f            /* the head's golden rim around it */
++#define GRIP_REACH 44           /* what a finger hits */
++#define MESSAGE_SURFACE 1u      /* and its dialog; the surface is as wide as the open window */
++#define MESSAGE_CLOSED_W 48     /* closed it is 33 wide */
++#define MESSAGE_REACH 24
++#define LETTER_W 52             /* its envelope at one and a half with a rim, for a finger */
++#define CLOSE_W 40              /* and the open window's closing cross */
++#define CLOSE_UP 29             /* above the window */
++#define C_ARROW 17u
++
++static bool hidden, grip_held, panel_pressed, caught;
++static float slid;              /* 0 in place, 1 out */
++static uint64_t last_use, last_frame;
++static uint32_t slide_set;
++
++bool panel_hides(void) { return RD(MAP_HANDLER) && patch_on(P_HIDE_PANEL); }
++
++/* the way out in screen pixels */
++static int slide_way(void)
++{
++    int w = HEAD_W + panel_inset();
++    for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++) {
++        int right = (int)RD(GFX_GUI_RECT + GFX_GUI_RECT_SIZE * i + 8) + surface_inset(i);
++        if ((PANEL_TYPES >> i & 1) && RB(GFX_GUI_SHOWN + i) && right > w)
++            w = right;
++    }
++    return ui_scaled(w);
++}
++
++static float eased(float t) { return t = clamp01(t), t * t * (3 - 2 * t); }
++static int slide_px(void) { return (int)lroundf(eased(slid) * (float)slide_way()); }
++
++/* the minimap's frame: 0 slanted as in the head, 1 a rectangle */
++static float swing(void) { return eased(slid); }
++
++/* how far the minimap went: as fast as the panel at first, then ever slower to its place */
++static int map_px(void)
++{
++    if (slid <= 0)
++        return 0;
++    int left = panel_inset() * 2 / 5;
++    float rest = (float)ui_scaled(MAP_X - 4 + panel_inset() - (left > 4 ? left : 4));
++    return (int)lroundf(rest * (1 - expf(-(float)slide_px() / rest)) / (1 - expf(-(float)slide_way() / rest)));
++}
++
++/* and how far down, in lines, clear of a rounded corner */
++static int map_down(void)
++{
++    int top = panel_inset() * 2 / 9;
++    return top > 4 ? top - 4 : 0;
++}
++
++static int map_dy(void) { return (int)lroundf(swing() * (float)ui_scaled(map_down())); }
++
++/* where the frame's sides are on a line of the head */
++static float frame_left(float v, float open) { return MAP_X + (1 - open) * (MAP_Y + MINIMAP_H - v) / 2; }
++static float frame_right(float v, float open)
++{
++    return MAP_X + MINIMAP_W - (1 - open) * (v - MAP_Y) / 2;
++}
++
++/* a point of the screen in the head's lines, as if the minimap still were in its place; in the
++ * frame's corners beside the picture the nearest of its points */
++void panel_map_point(int *x, int *y)
++{
++    float scale = 100.f / (float)ui_percent(), v = (float)*y - (float)map_dy() * scale;
++    float u = (float)(*x - panel_inset()) + (float)map_px() * scale, open = swing();
++    if (slid > 0 && v >= MAP_Y && v < MAP_Y + MINIMAP_H && u >= frame_left(v, open) && u < frame_right(v, open))
++        u = fminf(fmaxf(u, frame_left(v, 0) + 1), frame_right(v, 0) - 1);
++    *x = (int)lroundf(u);
++    *y = (int)lroundf(v);
++}
++
++/* how far a point of the head lies outside the minimap */
++static float map_edge(float u, float v)
++{
++    float left = MAP_X + (MAP_Y + MINIMAP_H - v) / 2;
++    return fmaxf(fmaxf(left - u, u - left - (MINIMAP_W - MINIMAP_H / 2)) * 0.894f, fmaxf(MAP_Y - v, v - MAP_Y - MINIMAP_H));
++}
++
++static bool on_map(int x, int y)
++{
++    float scale = 100.f / (float)ui_percent(), v = (float)y - (float)map_dy() * scale;
++    float u = (float)(x - panel_inset()) + (float)map_px() * scale, open = swing();
++    return v > MAP_Y - MAP_RIM && v < MAP_Y + MINIMAP_H + MAP_RIM && u > frame_left(v, open) - MAP_RIM &&
++           u < frame_right(v, open) + MAP_RIM;
++}
++
++static bool on_panel(int x, int y)
++{
++    if (x < (y < HEAD_END ? panel_inset() : column_inset()))
++        return true;
++    for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++)
++        if ((SLIDING >> i & 1) && surface_at(i, x, y))
++            return true;
++    return false;
++}
++
++static bool on_grip(int x, int y)
++{
++    y -= GRIP_Y + map_down();
++    return x < GRIP_REACH && y >= -5 && y < GRIP_H + 20;
++}
++
++static void slide_blits(bool gui)
++{
++    int at[GFX_GUI_SURFACES][2], n = 0;
++    for (uint32_t i = 0; gui && i < GFX_GUI_SURFACES; i++)
++        if ((SLIDING >> i & 1) && RB(GFX_GUI_SHOWN + i))
++            at[n][0] = (int)RD(GFX_GUI_DEST + 16 * i), at[n++][1] = (int)RD(GFX_GUI_DEST + 16 * i + 4);
++    ddraw_slide(slid > 0 ? slide_px() : 0, n, at[0]);
++}
++
++/* A tap on a building of one's own selects it and opens its menu in the panel. A double tap on one
++ * brings the panel in as well. The menus of buildings, as dialogs of the set (0x560e27 to 0x561102
++ * open them with callbacks 0x5271f0 to 0x52f840): 14 to 20, 22 to 24, 40 to 45. */
++#define MENU_TYPE 2u
++#define BUILDING_MENUS (0x7full << 14 | 0x7ull << 22 | 0x3full << 40)
++#define DOUBLE_TAP 500000u
++#define DOUBLE_REACH 30
++#define MENU_AFTER 150000u      /* what the game takes to open it */
++#define MENU_LATEST 800000u
++
++static bool gui_at(int x, int y);
++static uint64_t tap_time;       /* the last tap on the map, 0 when done with */
++static bool tap_waits, tap_double;
++
++static bool building_menu(void)
++{
++    uint32_t n = RD(GUI_OPEN_DIALOGS + 4 * MENU_TYPE);
++    return n && n <= 64 && (BUILDING_MENUS >> (n - 1) & 1);
++}
++
++static void map_tap(int x, int y)
++{
++    static int last_x, last_y;
++    uint64_t now = host_time_us();
++    tap_double = !tap_double && tap_time && now - tap_time < DOUBLE_TAP && fabsf((float)(x - last_x)) < DOUBLE_REACH &&
++                 fabsf((float)(y - last_y)) < DOUBLE_REACH;
++    tap_time = now, last_x = x, last_y = y;
++    tap_waits = true;
++}
++
++static void open_tapped(uint64_t now)
++{
++    if (!tap_waits || now - tap_time < MENU_AFTER)
++        return;
++    if (building_menu()) {
++        if (tap_double)
++            hidden = false;
++        if (!hidden)
++            last_use = now;
++        tap_waits = false;
++    } else if (now - tap_time > MENU_LATEST) {
++        tap_waits = false;
++    }
++}
++
++void panel_slide_frame(void)
++{
++    uint64_t now = host_time_us();
++    float step = (float)(now - last_frame) / (hidden ? OUT_TIME : IN_TIME);
++    last_frame = now;
++    /* a new map begins with the panel in place, and a text field keeps it */
++    if (!panel_hides() || RD(GUI_SET) != slide_set) {
++        slide_set = RD(GUI_SET);
++        hidden = false, slid = 0, last_use = now;
++        tap_waits = tap_double = false, tap_time = 0;
++    }
++    open_tapped(now);
++    if (RD(GUI_FOCUS) || panel_pressed || held)
++        last_use = now;
++    if (now - last_use > HIDE_AFTER)
++        hidden = true;
++    slid = clamp01(slid + (hidden ? 1.f : -1.f) * (step < 0.25f ? step : 0.25f));
++    caught = caught && slid > 0;
++    slide_blits(false);
++    ddraw_hold(slid > 0, (int)RD(GFX_MINIMAP_RECT), (int)RD(GFX_MINIMAP_RECT + 4));
++}
++
++static bool catches(int x, int y) { return hidden && slid > 0 && slid < 1 && on_panel(x, y); }
++
++/* the grip's events, and those on a panel under way: neither GuiEngine nor the map gets them */
++PanelPointer panel_grip(uint32_t ev, int x, int y)
++{
++    uint32_t code = RD(ev);
++    bool up = code == GUI_EV_LEFT_UP || (code == GUI_EV_MOVE && !(RD(ev + GUI_EV_WPARAM) & MK_LBUTTON));
++    if (up)
++        panel_pressed = false;
++    if (grip_held) {
++        grip_held = !up;
++        return PANEL_TAKEN;
++    }
++    if (code == GUI_EV_TICK || !panel_hides())
++        return PANEL_PASS;
++    if (code == GUI_EV_LEFT_DOWN && !gui_at(ui_scaled(x), ui_scaled(y)))
++        map_tap(x, y);
++    /* a finger comes down as a move without a button; from then on the panel counts as in place */
++    if (catches(x, y) && (code == GUI_EV_LEFT_DOWN || (code == GUI_EV_MOVE && !(RD(ev + GUI_EV_WPARAM) & 3)))) {
++        hidden = false, caught = true;
++        last_use = host_time_us();
++    }
++    if (slid <= 0 || caught) {
++        if (on_panel(x, y)) {
++            last_use = host_time_us();
++            panel_pressed = panel_pressed || code == GUI_EV_LEFT_DOWN;
++        }
++        return PANEL_PASS;
++    }
++    if (!on_grip(x, y) && !(slid < 1 && on_panel(x + slide_px() * 100 / ui_percent(), y)))
++        return PANEL_PASS;
++    if (code == GUI_EV_LEFT_DOWN) {
++        hidden = false, grip_held = true;
++        last_use = host_time_us();
++    }
++    return PANEL_TAKEN;
++}
++
++/* The two icons beside the minimap (options, extras) are 30 lines wide, too small for a finger.
++ * With the room beside them they take the stone around: the pointer goes to the icon's middle. */
++static void snap_to_icon(int *x, int *y)
++{
++    Rect r, a = {0, 0, 0, 0}, b = a;
++    uint32_t d;
++    if (*y >= 112 || *x >= 90 - *y / 2 || !(d = open_dialog(HEAD_SURFACE, &r)))
++        return;
++    for (uint32_t i = 0, n = RW(d + DIALOG_CONTROLS); i < n; i++) {
++        uint32_t c = d + DIALOG_HEAD + CONTROL * i, type = RB(c + C_TYPE);
++        Rect k = {r.x0 + (int16_t)RW(c + C_X), r.y0 + (int16_t)RW(c + C_Y), 0, 0};
++        k.x1 = k.x0 + (int16_t)RW(c + C_W), k.y1 = k.y0 + (int16_t)RW(c + C_H);
++        if (type > 2 || k.x1 > 60 || k.y1 > 100)
++            continue;
++        if (!a.y1 || k.y0 < a.y0)
++            b = a, a = k;
++        else
++            b = k;
++    }
++    if (!a.y1 || !b.y1)
++        return;
++    const Rect *to = *y < (a.y1 + b.y0) / 2 ? &a : &b;
++    *x = (to->x0 + to->x1) / 2, *y = (to->y0 + to->y1) / 2;
++}
++
++/* The closed message window is a small envelope on the bottom edge, where a phone waits for its own
++ * swipe, the open one has a cross of ten lines and two small arrows. A phone gets them larger
++ * (draw_message), and a finger beside them means them too, unless something else is there. */
++static bool near_message(int x, int y, int *to_x, int *to_y)
++{
++    Rect r, other, best = {0, 0, 0, 0};
++    uint32_t d;
++    if (!panel_inset() || !(d = open_dialog(MESSAGE_SURFACE, &r)) ||
++        (slid <= 0 && x < column_inset() + PANEL_W + panel_bar_width()))
++        return false;
++    int in = surface_inset(MESSAGE_SURFACE), u = x - in;
++    if (r.x1 - r.x0 <= MESSAGE_CLOSED_W) {
++        if (u >= r.x0 - MESSAGE_REACH && u < r.x0 + LETTER_W + MESSAGE_REACH && y >= r.y1 - LETTER_W - MESSAGE_REACH)
++            best = r;
++    } else if (u >= r.x1 - CLOSE_W - 10 && u < r.x1 + MESSAGE_REACH && y >= r.y0 - CLOSE_UP - 10) {
++        bool cross = y < r.y0 + CLOSE_W - CLOSE_UP, low = y >= (r.y0 + r.y1) / 2;
++        for (uint32_t i = 0, n = RW(d + DIALOG_CONTROLS); i < n; i++) {
++            uint32_t c = d + DIALOG_HEAD + CONTROL * i, type = RB(c + C_TYPE);
++            Rect k = {r.x0 + (int16_t)RW(c + C_X), r.y0 + (int16_t)RW(c + C_Y), 0, 0};
++            k.x1 = k.x0 + (int16_t)RW(c + C_W), k.y1 = k.y0 + (int16_t)RW(c + C_H);
++            if (cross ? type == 0 && k.x1 > r.x1 - CLOSE_W : type == C_ARROW && (k.y0 >= (r.y0 + r.y1) / 2) == low)
++                best = k;
++        }
++    }
++    if (!best.x1)
++        return false;
++    for (uint32_t t = 0; t < GUI_DIALOG_TYPES; t++)
++        if (t != MESSAGE_SURFACE && (slid <= 0 || !(SLIDING >> t & 1)) && open_dialog(t, &other) &&
++            inside(&other, x - surface_inset(t), y))
++            return false;
++    *to_x = (best.x0 + best.x1) / 2 + in, *to_y = (best.y0 + best.y1) / 2;
++    return true;
++}
++
++/* a press that began there stays with it, one that began elsewhere passes */
++static void snap_to_message(uint32_t ev, int *x, int *y)
++{
++    static bool held;
++    uint32_t code = RD(ev);
++    int to_x, to_y;
++    bool near = near_message(*x, *y, &to_x, &to_y);
++    if (code == GUI_EV_LEFT_DOWN)
++        held = near;
++    bool take = near && (code == GUI_EV_LEFT_DOWN || (code == GUI_EV_LEFT_UP && held) ||
++                         (code == GUI_EV_MOVE && (held || !(RD(ev + GUI_EV_WPARAM) & 3))));
++    if (code == GUI_EV_LEFT_UP)
++        held = false;
++    if (take)
++        *x = to_x, *y = to_y;
++}
++
++/* how far what is at a point of the screen was moved right */
++static int inset_at(int x, int y)
++{
++    int head = panel_inset(), column = column_inset();
++    if (y >= HEAD_END || head == column)
++        return column;
++    for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++) {
++        uint32_t r = GFX_GUI_RECT + GFX_GUI_RECT_SIZE * i;
++        if (!(TOP_SURFACES >> i & 1) && i != GUI_TOOLTIP_SURFACE && RB(GFX_GUI_SHOWN + i) &&
++            x - column >= (int)RD(r) && y >= (int)RD(r + 4) && x - column < (int)RD(r + 8) && y < (int)RD(r + 12))
++            return column;
++    }
++    return head;
++}
++
++/* a drag stays with the part it began in; the room at the left counts as the head's edge */
++int panel_pointer_x(uint32_t ev, int x, int *y)
++{
++    uint32_t code = RD(ev);
++    snap_to_message(ev, &x, y);
++    if (slid > 0 && !caught) {
++        /* the panel is out: only what stays has the pointer, else it waits where no dialog is */
++        pointer_dx = 0, pressed = false;
++        for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++)
++            if (!(SLIDING >> i & 1) && surface_at(i, x, *y))
++                return x - (pointer_dx = surface_inset(i));
++        int w, h;
++        video_mode_size(&w, &h);
++        *y = gui_lines() / 2;
++        return w * 100 / ui_percent() - 1;
++    }
++    if (code == GUI_EV_MOVE && !(RD(ev + GUI_EV_WPARAM) & MK_LBUTTON))
++        pressed = false;
++    if (!pressed)
++        pointer_dx = inset_at(x, *y);
++    if (code == GUI_EV_LEFT_DOWN)
++        pressed = true;
++    else if (code == GUI_EV_LEFT_UP)
++        pressed = false;
++    x -= pointer_dx;
++    if (panel_inset() && pointer_dx == panel_inset() && *y < HEAD_END)
++        snap_to_icon(&x, y);
++    return pointer_dx && x < 0 ? 0 : x;
++}
++
++int panel_pointer_dx(void) { return pointer_dx; }
++
++int panel_shown_x(uint32_t type, int x) { return type < GFX_GUI_SURFACES ? x + surface_inset(type) : x; }
++
+ /* GuiEngine's open dialog of a type in the set, 0 for none, and where the set places it in GUI
+  * lines. While a map starts the table still holds the menus' indices for the new set. */
+ static uint32_t open_dialog(uint32_t type, Rect *r)
+@@ -143,8 +541,6 @@ static uint32_t open_dialog(uint32_t type, Rect *r)
+     return d;
+ }
+ 
+-static bool inside(const Rect *r, int x, int y) { return x >= r->x0 && x < r->x1 && y >= r->y0 && y < r->y1; }
+-
+ /* a list or its slider of a column's dialog at a point of the column's layout */
+ static bool list_at(int x, int y)
+ {
+@@ -292,13 +688,43 @@ static struct {
+ } kept[GFX_GUI_SURFACES];
+ static uint32_t moved;
+ 
+-static void move_surface(uint32_t i, int by, int from, int to)
++static void keep_surface(uint32_t i)
+ {
+     uint32_t r = GFX_GUI_RECT + GFX_GUI_RECT_SIZE * i, d = GFX_GUI_DEST + 16 * i, s = GFX_GUI_SRC + 16 * i;
++    if (moved >> i & 1)
++        return;
+     moved |= 1u << i;
+     kept[i].top = RD(r + 4), kept[i].shown = RB(GFX_GUI_SHOWN + i);
+     for (uint32_t k = 0; k < 4; k++)
+         kept[i].dest[k] = RD(d + 4 * k), kept[i].src[k] = RD(s + 4 * k);
++}
++
++/* to the right by screen pixels, cut at the screen's end: a blit off it fails */
++static void inset_surface(uint32_t i, int by)
++{
++    uint32_t d = GFX_GUI_DEST + 16 * i, s = GFX_GUI_SRC + 16 * i;
++    int x0 = (int)RD(d) + by, x1 = (int)RD(d + 8) + by, end = ui_scaled((int)RD(GFX_SCREEN_W));
++    int s0 = (int)RD(s), s1 = (int)RD(s + 8);
++    keep_surface(i);
++    if (x0 >= end) {
++        WB(GFX_GUI_SHOWN + i, 0);
++        return;
++    }
++    if (x1 > end)
++        s1 = s0 + (s1 - s0) * (end - x0) / (x1 - x0), x1 = end;
++    if (s1 <= s0) {
++        WB(GFX_GUI_SHOWN + i, 0);
++        return;
++    }
++    WD(d, (uint32_t)x0);
++    WD(d + 8, (uint32_t)x1);
++    WD(s + 8, (uint32_t)s1);
++}
++
++static void move_surface(uint32_t i, int by, int from, int to)
++{
++    uint32_t r = GFX_GUI_RECT + GFX_GUI_RECT_SIZE * i, d = GFX_GUI_DEST + 16 * i, s = GFX_GUI_SRC + 16 * i;
++    keep_surface(i);
+     int top = (int)RD(r + 4) - by, bottom = (int)RD(r + 12) - by;
+     int y0 = top > from ? top : from, y1 = bottom < to ? bottom : to;
+     if (y1 <= y0) {
+@@ -318,18 +744,110 @@ static void move_surface(uint32_t i, int by, int from, int to)
+ void panel_draw_begin(void)
+ {
+     moved = 0;
+-    if (!scroll_max())
++    if (scroll_max()) {
++        int h = gui_lines();
++        for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++)
++            if (in_column(i) && RB(GFX_GUI_SHOWN + i))
++                move_surface(i, offset, PANEL_TOP, h);
++        if (pointer_shift && RB(GFX_GUI_SHOWN + GUI_TOOLTIP_SURFACE))
++            move_surface(GUI_TOOLTIP_SURFACE, pointer_shift, 0, h);
++    }
++    for (uint32_t i = 0; panel_inset() && i < GFX_GUI_SURFACES; i++)
++        if (RB(GFX_GUI_SHOWN + i) && surface_inset(i))
++            inset_surface(i, ui_scaled(surface_inset(i)));
++    /* the head's surface goes on below the minimap's rim with the first row of tabs, the column's */
++    if (panel_inset() != column_inset())
++        ddraw_split((int)RD(GFX_GUI_DEST + 16 * HEAD_SURFACE), (int)RD(GFX_GUI_DEST + 16 * HEAD_SURFACE + 4),
++                    ui_scaled(HEAD_END), ui_scaled(column_inset()) - ui_scaled(panel_inset()));
++    slide_blits(true);
++}
++
++/* the minimap on its way out and in the corner, over the panel: the dark ground, its picture and
++ * the frame, whose gold is the rim the head has around it, with a dark line that sets it off from
++ * the land. The frame is made again while it opens. */
++#define FRAME_W (MAP_X + MINIMAP_W + 6)
++#define FRAME_H (MAP_Y + MINIMAP_H + 6)
++#define GROUND 0xff080808u      /* the picture's own where nothing is known */
++
++static uint32_t head_pic[FRAME_H][FRAME_W];
++
++static uint32_t rim_pixel(float u, float v, float open, float *distance)
++{
++    float left = frame_left(v, open), right = frame_right(v, open), lean = (1 - open) / 2;
++    float flat = 1 / sqrtf(1 + lean * lean), dl = (left - u) * flat, dr = (u - right) * flat;
++    float side = fmaxf(dl, dr), ends = fmaxf(MAP_Y - v, v - MAP_Y - MINIMAP_H);
++    *distance = fmaxf(side, ends);
++    if (side > ends)
++        u += dl > dr ? frame_left(v, 0) - left : frame_right(v, 0) - right;
++    else if (v < MAP_Y + MINIMAP_H / 2)     /* the gold goes on mirrored where the head has none */
++        u = u < 108 ? 216 - u : u;
++    else
++        u = u > 172 ? 344 - u : u;
++    int x = (int)floorf(u), y = (int)floorf(v);
++    return x < 0 || y < 0 || x >= FRAME_W || y >= FRAME_H ? HEAD_KEY : head_pic[y][x];
++}
++
++static void draw_map(void)
++{
++    static uint32_t *rim, *ground, key;
++    static int size[2];
++    static float opened;
++    uint32_t engine = RD(GFX_ENGINE), wrap = engine ? RD(engine + GFX_ENGINE_BACK) : 0, back, head;
++    if (slid <= 0 || !wrap || !(back = RD(wrap + GFX_WRAPPED_SURFACE)) ||
++        !(wrap = RD(engine + GFX_ENGINE_GUI + 4 * HEAD_SURFACE)) || !(head = RD(wrap + GFX_WRAPPED_SURFACE))) {
++        ddraw_draw_held(-map_px(), map_dy());
+         return;
+-    int h = gui_lines();
+-    for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++)
+-        if (in_column(i) && RB(GFX_GUI_SHOWN + i))
+-            move_surface(i, offset, PANEL_TOP, h);
+-    if (pointer_shift && RB(GFX_GUI_SHOWN + GUI_TOOLTIP_SURFACE))
+-        move_surface(GUI_TOOLTIP_SURFACE, pointer_shift, 0, h);
++    }
++    int w = ui_scaled(FRAME_W), h = ui_scaled(FRAME_H);
++    float open = swing();
++    uint32_t sum = 0;
++    for (int y = MAP_Y; y < MAP_Y + MINIMAP_H; y += 3)
++        sum = sum * 31 + ddraw_pixel(head, MAP_X - 2 + (MAP_Y + MINIMAP_H - y) / 2, y);
++    bool changed = !rim || size[0] != w || size[1] != h || key != sum || opened != open;
++    if (!rim || size[0] != w || size[1] != h) {
++        free(rim), free(ground);
++        rim = malloc((size_t)w * h * 4), ground = malloc((size_t)w * h * 4);
++        if (!rim || !ground)
++            fatal("out of memory for the minimap's frame");
++        key = ~sum;
++    }
++    if (key != sum)
++        for (int y = 0; y < FRAME_H; y++)
++            for (int x = 0; x < FRAME_W; x++)
++                head_pic[y][x] = ddraw_pixel(head, x, y);
++    size[0] = w, size[1] = h, key = sum, opened = open;
++    float lines = 100.f / (float)ui_percent();
++    for (int y = 0; changed && y < h; y++) {
++        float v = ((float)y + 0.5f) * lines, left = frame_left(v, open), right = frame_right(v, open);
++        bool end = v < MAP_Y + 6 || v > MAP_Y + MINIMAP_H - 6;
++        for (int x = 0; x < w; x++) {
++            float u = ((float)x + 0.5f) * lines, d;
++            uint32_t *r = rim + y * w + x, *g = ground + y * w + x;
++            *r = 0, *g = GROUND;
++            if (!end && u > left + 6 && u < right - 6)
++                continue;
++            uint32_t c = rim_pixel(u, v, open, &d);
++            *g = d < 1 ? GROUND : 0;
++            if (d >= -MAP_RIM && d <= MAP_RIM + 1.2f)
++                *r = d > MAP_RIM ? 0xff04182du : c == HEAD_KEY ? 0 : c;
++        }
++    }
++    int x = ui_scaled(panel_inset()) - map_px(), y = map_dy();
++    ddraw_overlay(6, back, x, y, w, h, ground, changed);
++    ddraw_draw_held(-map_px(), y);
++    ddraw_overlay(4, back, x, y, w, h, rim, changed);
+ }
+ 
++static void draw_message(uint32_t back);
++
+ void panel_draw_end(void)
+ {
++    ddraw_split(0, 0, 0, 0);
++    slide_blits(false);
++    draw_map();
++    uint32_t engine = RD(GFX_ENGINE), wrap = engine ? RD(engine + GFX_ENGINE_BACK) : 0;
++    if (wrap && RD(wrap + GFX_WRAPPED_SURFACE))
++        draw_message(RD(wrap + GFX_WRAPPED_SURFACE));
+     for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++) {
+         if (!(moved >> i & 1))
+             continue;
+@@ -481,27 +999,232 @@ void panel_draw_bar(void)
+     if (!max || !wrap || !(back = RD(wrap + GFX_WRAPPED_SURFACE)))
+         return;
+     Bar b = bar_for(max);
+-    int x = ui_scaled(PANEL_W), y = ui_scaled(b.top), w = ui_scaled(PANEL_W + BAR_W) - x, h = ui_scaled(b.bottom) - y;
++    int x = ui_scaled(PANEL_W + column_inset()), y = ui_scaled(b.top), w = ui_scaled(PANEL_W + BAR_W) - ui_scaled(PANEL_W), h = ui_scaled(b.bottom) - y;
+     if (w > 0 && h > 0)
+-        ddraw_overlay(back, x, y, w, h, pic, paint(&b, w, h));
++        ddraw_overlay(0, back, x - (slid > 0 ? slide_px() : 0), y, w, h, pic, paint(&b, w, h));
++}
++
++/* The stone beside the head: pieces of the panel's own free stone (between the icons and the
++ * minimap, whatever the people's set looks like) laid over each other with soft edges; and the
++ * rim under the head's end. */
++#define STONE_TOP 84
++#define STONE_END 150
++#define PIECE 16
++#define PIECE_STEP 11
++static int stone_width(int y) { return 48 - (y - STONE_TOP) / 2; }
++
++static uint32_t *stone_picture(uint32_t head, int in, int lines, int w, int h)
++{
++    float *sum = malloc((size_t)(in * lines) * 4 * sizeof *sum);
++    uint32_t *out = malloc((size_t)w * h * 4);
++    if (!sum || !out)
++        fatal("out of memory for the side panel's edge");
++    memset(sum, 0, (size_t)(in * lines) * 4 * sizeof *sum);
++    for (int py = -4; py < lines; py += PIECE_STEP)
++        for (int px = -4; px < in; px += PIECE_STEP) {
++            /* a place in the free stone, mirrored or not, by the piece's place */
++            int sy = STONE_TOP + (int)(lattice(px, py) * (STONE_END - STONE_TOP - PIECE));
++            int sx = (int)(lattice(py + 7, px) * (float)(stone_width(sy + PIECE) - PIECE));
++            bool flip = lattice(px + 3, py + 5) > 0.5f;
++            for (int y = 0; y < PIECE; y++)
++                for (int x = 0; x < PIECE; x++) {
++                    int tx = px + x, ty = py + y;
++                    if (tx < 0 || ty < 0 || tx >= in || ty >= lines)
++                        continue;
++                    uint32_t c = ddraw_pixel(head, sx + (flip ? PIECE - 1 - x : x), sy + y);
++                    int ex = x < PIECE - 1 - x ? x : PIECE - 1 - x, ey = y < PIECE - 1 - y ? y : PIECE - 1 - y;
++                    float k = clamp01((float)(ex + 1) / 5) * clamp01((float)(ey + 1) / 5), *t = sum + 4 * (ty * in + tx);
++                    t[0] += k * (float)(c & 255), t[1] += k * (float)(c >> 8 & 255), t[2] += k * (float)(c >> 16 & 255);
++                    t[3] += k;
++                }
++        }
++    for (int y = 0; y < h; y++)
++        for (int x = 0; x < w; x++) {
++            const float *t = sum + 4 * (y * lines / h * in + x * in / w);
++            float k = t[3] > 0 ? 1 / t[3] : 0;
++            out[y * w + x] = (uint32_t)(t[0] * k) | (uint32_t)(t[1] * k) << 8 | (uint32_t)(t[2] * k) << 16 | 0xff000000u;
++        }
++    free(sum);
++    return out;
++}
++
++/* a golden frame with an arrow; comes in while the panel goes */
++static void draw_grip(uint32_t back)
++{
++    static uint32_t *grip;
++    static int size[2];
++    int w = ui_scaled(GRIP_W), h = ui_scaled(GRIP_H);
++    bool changed = !grip || size[0] != w || size[1] != h;
++    if (changed) {
++        free(grip);
++        if (!(grip = malloc((size_t)w * h * 4)))
++            fatal("out of memory for the side panel's grip");
++        size[0] = w, size[1] = h;
++        edge_px = (float)w / GRIP_W;
++        for (int y = 0; y < h; y++)
++            for (int x = 0; x < w; x++) {
++                float u = ((float)x + 0.5f) / edge_px, v = ((float)y + 0.5f) / edge_px;
++                Rgb c = {45, 28, 4};
++                c = over(c, u + v < GRIP_H ? (Rgb){245, 205, 95} : (Rgb){150, 98, 12}, box(u, v, -5, 1, GRIP_W - 1, GRIP_H - 1, 2));
++                Rgb face = mix((Rgb){82, 84, 50}, (Rgb){52, 54, 32}, v / GRIP_H);
++                c = over(c, scale(face, 0.85f + 0.3f * noise(u * 0.7f, v * 0.7f)), box(u, v, -5, 3, GRIP_W - 3, GRIP_H - 3, 1));
++                float d = fmaxf((fabsf(v - GRIP_H / 2.f) - (16 - u)) * 0.7f, 5 - u);
++                c = over(c, (Rgb){60, 38, 4}, d - 1);
++                c = over(c, v < GRIP_H / 2.f ? (Rgb){252, 220, 120} : (Rgb){196, 140, 30}, d);
++                grip[y * w + x] = (uint32_t)(clamp01(c.r / 255) * 255) | (uint32_t)(clamp01(c.g / 255) * 255) << 8 |
++                                  (uint32_t)(clamp01(c.b / 255) * 255) << 16 | 0xff000000u;
++            }
++        memset(pic_key, 0, sizeof pic_key);     /* the bar's picture sets edge_px for itself */
++    }
++    ddraw_overlay(3, back, (int)((slid - 1) * (float)w), ui_scaled(GRIP_Y + map_down()), w, h, grip, changed);
++}
++
++static uint32_t opaque(Rgb c)
++{
++    return (uint32_t)(clamp01(c.r / 255) * 255) | (uint32_t)(clamp01(c.g / 255) * 255) << 8 |
++           (uint32_t)(clamp01(c.b / 255) * 255) << 16 | 0xff000000u;
++}
++
++/* the envelope and the cross at a finger's size over the game's own (near_message) */
++static void draw_message(uint32_t back)
++{
++    static uint32_t *letter, *cross, key;
++    static bool letter_new, cross_new;
++    static int size;
++    Rect r;
++    uint32_t engine = RD(GFX_ENGINE), wrap = RD(engine + GFX_ENGINE_GUI + 4 * MESSAGE_SURFACE), pic;
++    if (!panel_inset() || !RB(GFX_GUI_SHOWN + MESSAGE_SURFACE) || !open_dialog(MESSAGE_SURFACE, &r) || !wrap ||
++        !(pic = RD(wrap + GFX_WRAPPED_SURFACE)))
++        return;
++    int in = surface_inset(MESSAGE_SURFACE), n = ui_scaled(LETTER_W), m = ui_scaled(CLOSE_W);
++    if (size != n) {
++        free(letter), free(cross);
++        letter = malloc((size_t)n * n * 4), cross = malloc((size_t)m * m * 4);
++        if (!letter || !cross)
++            fatal("out of memory for the message window's buttons");
++        size = n, letter_new = cross_new = true;
++    }
++    edge_px = (float)ui_percent() / 100;
++    if (r.x1 - r.x0 > MESSAGE_CLOSED_W) {
++        for (int y = 0; cross_new && y < m; y++)
++            for (int x = 0; x < m; x++) {
++                float u = ((float)x + 0.5f) / edge_px, v = ((float)y + 0.5f) / edge_px, h = CLOSE_W / 2.f;
++                Rgb c = {45, 28, 4};
++                c = over(c, u + v < CLOSE_W ? (Rgb){245, 205, 95} : (Rgb){150, 98, 12}, box(u, v, 1, 1, CLOSE_W - 1, CLOSE_W - 1, 2));
++                Rgb face = mix((Rgb){82, 84, 50}, (Rgb){52, 54, 32}, v / CLOSE_W);
++                c = over(c, scale(face, 0.85f + 0.3f * noise(u * 0.7f, v * 0.7f)), box(u, v, 3, 3, CLOSE_W - 3, CLOSE_W - 3, 1));
++                float p = fabsf(u - h), q = fabsf(v - h);
++                float d = fmaxf(fabsf(p - q) * 0.707f - 2.6f, fmaxf(p, q) - 10);
++                c = over(c, (Rgb){60, 38, 4}, d - 1);
++                c = over(c, v < h ? (Rgb){252, 220, 120} : (Rgb){196, 140, 30}, d);
++                cross[y * m + x] = opaque(c);
++            }
++        ddraw_overlay(8, back, ui_scaled(r.x1 + in - CLOSE_W), ui_scaled(r.y0 - CLOSE_UP), m, m, cross, cross_new);
++        cross_new = false;
++        memset(pic_key, 0, sizeof pic_key);
++        return;
++    }
++    uint32_t sum = 0;
++    int w = r.x1 - r.x0, h = r.y1 - r.y0;
++    for (int y = 0; y < h; y += 2)
++        for (int x = y / 2 % 2; x < w; x += 2)
++            sum = sum * 31 + ddraw_pixel(pic, x, y);
++    bool changed = letter_new || key != sum;
++    key = sum, letter_new = false;
++    for (int y = 0; changed && y < n; y++)
++        for (int x = 0; x < n; x++) {
++            float u = ((float)x + 0.5f) / edge_px, v = ((float)y + 0.5f) / edge_px;
++            int sx = (int)floorf((u - LETTER_W / 2.f) / 1.5f + (float)w / 2), sy = (int)floorf((v - LETTER_W / 2.f) / 1.5f + (float)h / 2);
++            Rgb c = {45, 28, 4};
++            c = over(c, u + v < LETTER_W ? (Rgb){245, 205, 95} : (Rgb){150, 98, 12}, box(u, v, 1, 1, LETTER_W - 1, LETTER_W - 1, 2));
++            letter[y * n + x] = box(u, v, 3, 3, LETTER_W - 3, LETTER_W - 3, 0) < 0 && sx >= 0 && sy >= 0 && sx < w && sy < h
++                                    ? ddraw_pixel(pic, sx, sy) | 0xff000000u : opaque(c);
++        }
++    ddraw_overlay(7, back, ui_scaled(r.x0 + in), ui_scaled(r.y1 - LETTER_W), n, n, letter, changed);
++    memset(pic_key, 0, sizeof pic_key);
++}
++
++/* the head's hole goes dark when the minimap leaves it: the land would flash through */
++static void draw_hole(uint32_t back)
++{
++    static uint32_t *hole;
++    static int size[2];
++    int w = ui_scaled(MAP_X + MINIMAP_W + 6), h = ui_scaled(MAP_Y + MINIMAP_H + 6);
++    bool changed = !hole || size[0] != w || size[1] != h;
++    if (changed) {
++        free(hole);
++        if (!(hole = malloc((size_t)w * h * 4)))
++            fatal("out of memory for the minimap's hole");
++        size[0] = w, size[1] = h;
++        for (int y = 0; y < h; y++)
++            for (int x = 0; x < w; x++)
++                hole[y * w + x] = map_edge((float)(x * 100 / ui_percent()), (float)(y * 100 / ui_percent())) < 2 ? 0xff080b10u : 0;
++    }
++    ddraw_overlay(5, back, ui_scaled(panel_inset()) - slide_px(), 0, w, h, hole, changed);
++}
++
++void panel_draw_room(void)
++{
++    if (slid > 0) {
++        uint32_t engine = RD(GFX_ENGINE), wrap = engine ? RD(engine + GFX_ENGINE_BACK) : 0;
++        if (wrap && RD(wrap + GFX_WRAPPED_SURFACE))
++            draw_grip(RD(wrap + GFX_WRAPPED_SURFACE)), draw_hole(RD(wrap + GFX_WRAPPED_SURFACE));
++    }
++    static uint32_t *stone, *rim, key[4];
++    int in = panel_inset(), column = column_inset(), lines = HEAD_END;
++    uint32_t engine = RD(GFX_ENGINE), wrap = engine ? RD(engine + GFX_ENGINE_BACK) : 0, back, head;
++    if (!in || !wrap || !(back = RD(wrap + GFX_WRAPPED_SURFACE)) || !RB(GFX_GUI_SHOWN + HEAD_SURFACE) ||
++        !(wrap = RD(engine + GFX_ENGINE_GUI + 4 * HEAD_SURFACE)) || !(head = RD(wrap + GFX_WRAPPED_SURFACE)))
++        return;
++    /* beside the column too when it moved */
++    int scrolled = scroll_max() ? offset : 0;
++    for (uint32_t t = 0; column && t < GUI_DIALOG_TYPES; t++) {
++        Rect r;
++        if (in_column(t) && open_dialog(t, &r) && r.x0 == 0 && r.y1 - scrolled > lines)
++            lines = r.y1 - scrolled;
++    }
++    lines = lines < gui_lines() ? lines : gui_lines();
++    uint32_t sum = 0;
++    for (int y = STONE_TOP; y < STONE_END; y += 3)
++        for (int x = 0; x < stone_width(y); x += 3)
++            sum = sum * 31 + ddraw_pixel(head, x, y);
++    int w = ui_scaled(in), h = ui_scaled(lines), rw = ui_scaled(PANEL_W + in) - ui_scaled(PANEL_W), rh = ui_scaled(4);
++    uint32_t now[4] = {sum, (uint32_t)w, (uint32_t)h, (uint32_t)ui_percent()};
++    bool changed = memcmp(now, key, sizeof key) != 0;
++    if (changed) {
++        memcpy(key, now, sizeof key);
++        free(stone), free(rim);
++        stone = stone_picture(head, in, lines, w, h);
++        if (!(rim = malloc((size_t)rw * rh * 4)))
++            fatal("out of memory for the side panel's edge");
++        /* gold over a dark line, as the panel's right edge */
++        static const uint32_t gold[4] = {0xff0a3c5au, 0xff30c8fau, 0xff1088c8u, 0xff041828u};
++        for (int y = 0; y < rh; y++)
++            for (int x = 0; x < rw; x++)
++                rim[y * rw + x] = gold[y * 4 / rh];
++    }
++    ddraw_overlay(1, back, slid > 0 ? -slide_px() : 0, 0, w, h, stone, changed);
++    if (!column)
++        ddraw_overlay(2, back, ui_scaled(PANEL_W) - (slid > 0 ? slide_px() : 0), ui_scaled(HEAD_END), rw, rh, rim, changed);
+ }
+ 
+ /* The small view moves with its box and is cut to the screen for one frame: a blit off it makes
+  * GfxEngine start again every frame. */
+-static uint32_t view_y, view_w, view_h;
++static uint32_t view_x, view_y, view_w, view_h;
+ 
+ void panel_view_begin(void)
+ {
+     if (!scrolling)
+         return;
+-    view_y = RD(CAMERA_Y), view_w = RD(CAMERA_W), view_h = RD(CAMERA_H);
++    view_x = RD(CAMERA_X), view_y = RD(CAMERA_Y), view_w = RD(CAMERA_W), view_h = RD(CAMERA_H);
+     int y = (int)view_y - (scroll_max() ? ui_scaled(offset) : 0), h = (int)view_h;
+     int top = scroll_max() ? ui_scaled(PANEL_TOP) : 0, bottom = (int)RD(GFX_SCREEN_H);
+     if (y + h > bottom)
+         h = bottom - y;
++    WD(CAMERA_X, view_x + (uint32_t)ui_scaled(column_inset()));
+     WD(CAMERA_Y, (uint32_t)y);
+     WD(CAMERA_H, (uint32_t)(h > 0 ? h : 0));
+-    if (h <= 0 || y < top)
++    if (h <= 0 || y < top || slid > 0)
+         WD(CAMERA_W, 0);
+ }
+ 
+@@ -509,6 +1232,7 @@ void panel_view_end(void)
+ {
+     if (!scrolling)
+         return;
++    WD(CAMERA_X, view_x);
+     WD(CAMERA_Y, view_y);
+     WD(CAMERA_W, view_w);
+     WD(CAMERA_H, view_h);
+@@ -521,6 +1245,17 @@ static bool gui_at(int x, int y)
+     if (!RD(MAP_HANDLER))
+         return true;
+     x = x * 100 / ui_percent(), y = y * 100 / ui_percent();
++    int to_x, to_y;
++    if (near_message(x, y, &to_x, &to_y))
++        return true;
++    if (slid > 0 && !caught) {
++        for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++)
++            if (!(SLIDING >> i & 1) && surface_at(i, x, y))
++                return true;
++        return on_grip(x, y) || on_map(x, y) || catches(x, y);
++    }
++    if ((x -= inset_at(x, y)) < 0)
++        return true;
+     if (scroll_max() && x < PANEL_W + BAR_W && y < gui_lines())
+         return true;
+     for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++) {
+diff --git a/patches/s4/textfield.c b/patches/s4/textfield.c
+index c411ccb..6650b3d 100644
+--- a/patches/s4/textfield.c
++++ b/patches/s4/textfield.c
+@@ -18,7 +18,7 @@ MOD_REPLACE(FN_GUI_RENDER)
+         return;
+     }
+     uint32_t dialog = set + RD(set + SET_OFFSETS + 4 * RB(field + GUI_FIELD_DIALOG));
+-    int x = (int16_t)RW(dialog + DIALOG_X) + (int16_t)RW(field);
++    int x = panel_shown_x(RW(dialog + DIALOG_TYPE), (int16_t)RW(dialog + DIALOG_X) + (int16_t)RW(field));
+     int y = panel_shown_y(RW(dialog + DIALOG_TYPE), (int16_t)RW(dialog + DIALOG_Y) + (int16_t)RW(field + 2));
+     /* GuiEngine lays out the GUI smaller by the interface size (uiscale.c) */
+     video_text_field(ui_scaled(x), ui_scaled(y), ui_scaled(RW(field + 4)), ui_scaled(RW(field + 6)));
+diff --git a/patches/s4/uiscale.c b/patches/s4/uiscale.c
+index 6593cfe..042f48d 100644
+--- a/patches/s4/uiscale.c
++++ b/patches/s4/uiscale.c
+@@ -48,6 +48,7 @@ static void output_screen(void)
+  * rectangle is empty, and a failed blit makes GfxEngine start again every frame */
+ MOD_REPLACE(FN_GFX_DRAW_GUI)
+ {
++    panel_draw_room();
+     panel_draw_bar();
+     gui_screen();
+     panel_draw_begin();
+@@ -76,7 +77,7 @@ MOD_REPLACE(FN_GFX_CLIP_GUI_SURFACE)
+  * border for drawing and for every point of the map, so the map handler follows. */
+ static uint32_t map_left(int border)
+ {
+-    return patch_on(P_MAP_UNDER_PANEL) ? 0 : (uint32_t)ui_scaled(border + panel_bar_width());
++    return patch_on(P_MAP_UNDER_PANEL) ? 0 : (uint32_t)ui_scaled(border + panel_bar_width() + panel_inset());
+ }
+ 
+ /* The small view is drawn into the surface that keeps the landscape between frames, at its place
+@@ -95,10 +96,12 @@ MOD_REPLACE(FN_GFX_SET_VIEWPORT)
+ MOD_REPLACE(FN_GFX_RENDER_FRAME)
+ {
+     int x = (int)RD(GFX_MINIMAP_CORNER), y = (int)RD(GFX_MINIMAP_CORNER + 4);
++    x += panel_inset();
+     WD(GFX_MINIMAP_RECT, (uint32_t)ui_scaled(x));
+     WD(GFX_MINIMAP_RECT + 4, (uint32_t)ui_scaled(y));
+     WD(GFX_MINIMAP_RECT + 8, (uint32_t)ui_scaled(x + MINIMAP_W));
+     WD(GFX_MINIMAP_RECT + 12, (uint32_t)ui_scaled(y + MINIMAP_H));
++    panel_slide_frame();
+     /* a size change may change the scale and the switch may change in the game; GuiEngine sets
+      * the border only with a new set */
+     if (left_border >= 0)
+@@ -127,7 +130,7 @@ MOD_REPLACE(FN_GFX_OUTPUT_WIDTH)
+     bool gui = from_gui_engine();
+     MOD_ORIGINAL(FN_GFX_OUTPUT_WIDTH);
+     if (gui)
+-        EAX = (uint32_t)logical((int)EAX);
++        EAX = (uint32_t)(logical((int)EAX) - panel_pointer_dx());
+ }
+ 
+ /* with the pointer moved into the scrolled side panel, as much more: panel.c moves the tooltip
+@@ -149,11 +152,14 @@ MOD_REPLACE(FN_GUI_EVENT)
+     uint32_t ev = ARG(0), code = RD(ev), pos = RD(ev + GUI_EV_POINTER);
+     bool pointer = code == GUI_EV_MOVE || (code >= GUI_EV_LEFT_DOWN && code <= GUI_EV_RIGHT_UP) ||
+                    code == GUI_EV_WHEEL || code == GUI_EV_TICK;
+-    if (!pointer || (panel_scrolling() && from_gui_engine())) {
++    if (!pointer || ((panel_scrolling() || panel_inset() || panel_hides()) && from_gui_engine())) {
+         MOD_ORIGINAL(FN_GUI_EVENT);
+         return;
+     }
+     int x = logical((int16_t)pos), y = logical((int16_t)(pos >> 16));
++    if (panel_grip(ev, x, y) == PANEL_TAKEN)
++        MOD_RETURN(4, 1);
++    x = panel_pointer_x(ev, x, &y);
+     if (panel_pointer(ev, x, &y) == PANEL_TAKEN)
+         MOD_RETURN(4, 1);
+     WD(ev + GUI_EV_POINTER, (uint32_t)(uint16_t)x | (uint32_t)(uint16_t)y << 16);
+@@ -165,8 +171,10 @@ MOD_REPLACE(FN_GUI_EVENT)
+ MOD_REPLACE(FN_MINIMAP_POINT)
+ {
+     uint32_t at = ARG(0), x = RD(at), y = RD(at + 4);
+-    WD(at, (uint32_t)logical((int)x));
+-    WD(at + 4, (uint32_t)logical((int)y));
++    int u = logical((int)x), v = logical((int)y);
++    panel_map_point(&u, &v);
++    WD(at, (uint32_t)u);
++    WD(at + 4, (uint32_t)v);
+     MOD_ORIGINAL(FN_MINIMAP_POINT);
+     WD(at, x);
+     WD(at + 4, y);
 diff --git a/runtime/cpu.h b/runtime/cpu.h
 index accd7d6..d6e4ec0 100644
 --- a/runtime/cpu.h
@@ -181,6 +1141,38 @@ index accd7d6..d6e4ec0 100644
  /* A 32-bit host has no room for the guest's 4 GiB: where it keeps each 64 KiB of them (mem.c) */
  extern uint8_t *rt_mem_pages[0x10000];
  static inline uint8_t *MEM_PTR(uint32_t a) { return rt_mem_pages[a >> 16] + (a & 0xffff); }
+diff --git a/runtime/gpu.c b/runtime/gpu.c
+index 3fca429..e6dcb9e 100644
+--- a/runtime/gpu.c
++++ b/runtime/gpu.c
+@@ -7,6 +7,7 @@
+ #include "gpu_shaders.h"
+ #include "patchlist.h"
+ #include "rt.h"
++#include "tl_fine_msl.h"
+ 
+ struct GpuTex {
+     SDL_GPUTexture *tex;
+@@ -159,7 +160,7 @@ SDL_GPUDevice *gpu_device(void)
+     }
+     SDL_GPUShader *vs = shader(tl_vert_spirv, sizeof tl_vert_spirv, tl_vert_msl, sizeof tl_vert_msl, tl_vert_dxbc,
+                                sizeof tl_vert_dxbc, SDL_GPU_SHADERSTAGE_VERTEX, 0);
+-    SDL_GPUShader *fs = shader(tl_frag_spirv, sizeof tl_frag_spirv, tl_frag_msl, sizeof tl_frag_msl, tl_frag_dxbc,
++    SDL_GPUShader *fs = shader(tl_frag_spirv, sizeof tl_frag_spirv, (const unsigned char *)tl_fine_msl, sizeof tl_fine_msl, tl_frag_dxbc,
+                                sizeof tl_frag_dxbc, SDL_GPU_SHADERSTAGE_FRAGMENT, 1);
+     pipe_blend = pipeline(vs, fs, true);
+     pipe_opaque = pipeline(vs, fs, false);
+@@ -366,7 +367,9 @@ static void record(void)
+             SDL_SetGPUScissor(rp, &cut);
+             SDL_GPUTextureSamplerBinding tsb = {d->tex->tex, samplers[d->st.linear][d->st.wrap]};
+             SDL_BindGPUFragmentSamplers(rp, 0, &tsb, 1);
+-            float mode[4] = {d->st.flat ? 1.0f : 0.0f, d->st.specular ? 1.0f : 0.0f, 0, 0};
++            float mode[4] = {d->st.flat ? 1.0f : 0.0f, d->st.specular ? 1.0f : 0.0f,
++                             d->st.linear && patch_on(P_FINE_FILTER) ? 1.0f : 0.0f,
++                             d->st.blend && patch_on(P_SMOOTH_FIGURES) ? 1.0f : 0.0f};
+             SDL_PushGPUFragmentUniformData(cmd, 0, mode, sizeof mode);
+             SDL_DrawGPUPrimitives(rp, d->count, 1, d->first, 0);
+         }
 diff --git a/runtime/host_posix.c b/runtime/host_posix.c
 index 2e77f49..e3d28f1 100644
 --- a/runtime/host_posix.c
@@ -246,6 +1238,88 @@ index 2e77f49..e3d28f1 100644
      fault_text(", code at 0x");
      fault_hex(pc);
      fault_text("\n");
+diff --git a/runtime/launcher.c b/runtime/launcher.c
+index e2cfd51..162a459 100644
+--- a/runtime/launcher.c
++++ b/runtime/launcher.c
+@@ -1744,6 +1744,9 @@ static const struct {
+     {P_WHOLE_PANEL, T_PATCH_WHOLE_PANEL, T_PATCH_WHOLE_PANEL_HINT},
+     {P_MAP_UNDER_PANEL, T_PATCH_MAP_UNDER_PANEL, T_PATCH_MAP_UNDER_PANEL_HINT},
+     {P_SHARP_SCALING, T_PATCH_SHARP_SCALING, T_PATCH_SHARP_SCALING_HINT},
++    {P_FINE_FILTER, T_PATCH_FINE_FILTER, T_PATCH_FINE_FILTER_HINT},
++    {P_SMOOTH_FIGURES, T_PATCH_SMOOTH_FIGURES, T_PATCH_SMOOTH_FIGURES_HINT},
++    {P_HIDE_PANEL, T_PATCH_HIDE_PANEL, T_PATCH_HIDE_PANEL_HINT},
+ };
+ #define NPATCHES ((int)(sizeof patch_list / sizeof patch_list[0]))
+ 
+diff --git a/runtime/launcher.h b/runtime/launcher.h
+index 0f49752..2c7edbf 100644
+--- a/runtime/launcher.h
++++ b/runtime/launcher.h
+@@ -108,6 +108,12 @@ typedef enum {
+     T_PATCH_MAP_UNDER_PANEL_HINT,
+     T_PATCH_SHARP_SCALING,
+     T_PATCH_SHARP_SCALING_HINT,
++    T_PATCH_FINE_FILTER,
++    T_PATCH_FINE_FILTER_HINT,
++    T_PATCH_SMOOTH_FIGURES,
++    T_PATCH_SMOOTH_FIGURES_HINT,
++    T_PATCH_HIDE_PANEL,
++    T_PATCH_HIDE_PANEL_HINT,
+     T_TOOLS_TEXT,
+     T_CHANGE_FOLDER,
+     T_UNPACK_INSTALLER,
+diff --git a/runtime/launcher_de.c b/runtime/launcher_de.c
+index 988bf5f..9b463c4 100644
+--- a/runtime/launcher_de.c
++++ b/runtime/launcher_de.c
+@@ -140,6 +140,12 @@ static const char *const texts[T_COUNT] = {
+     [T_PATCH_SHARP_SCALING_HINT] = "Ist die Oberfläche größer als 100 %, wird jedes Pixel "
+         "gleich groß, weich nur dort, wo zwei Pixel aneinanderstoßen. Aus verdoppeln sich manche "
+         "Zeilen und Spalten und andere nicht.",
++    [T_PATCH_FINE_FILTER] = "Schärfere Karte",
++    [T_PATCH_FINE_FILTER_HINT] = "Landschaft, Gebäude und Siedler werden beim Vergrößern schärfer gezeichnet. Aus sieht es weicher aus, wie im Original.",
++    [T_PATCH_SMOOTH_FIGURES] = "Glattere Figuren",
++    [T_PATCH_SMOOTH_FIGURES_HINT] = "Siedler und Gebäude bekommen beim Vergrößern glatte Kanten statt Treppen. Aus bleiben die Kanten wie bisher.",
++    [T_PATCH_HIDE_PANEL] = "Menü einklappen",
++    [T_PATCH_HIDE_PANEL_HINT] = "Das Menü fährt nach 10 Sekunden ohne Berührung nach links weg. Der goldene Griff am Rand oder ein Doppeltipp auf ein Gebäude holt es zurück.",
+     [T_TOOLS_TEXT] = "Spielordner, Übersetzung und die Ordner von ReSettlered IV.",
+     [T_CHANGE_FOLDER] = "Anderen Spielordner wählen…",
+     [T_UNPACK_INSTALLER] = "GOG-Installer entpacken…",
+diff --git a/runtime/launcher_en.c b/runtime/launcher_en.c
+index af188df..17dc846 100644
+--- a/runtime/launcher_en.c
++++ b/runtime/launcher_en.c
+@@ -135,6 +135,12 @@ static const char *const texts[T_COUNT] = {
+     [T_PATCH_SHARP_SCALING_HINT] = "Above 100 %, every pixel of the interface grows by the "
+         "same amount, softened only where two pixels meet. Off, some rows and columns "
+         "are doubled and others are not.",
++    [T_PATCH_FINE_FILTER] = "Crisper map",
++    [T_PATCH_FINE_FILTER_HINT] = "Landscape, buildings and settlers are drawn crisper when enlarged. Off, they look softer, as in the original.",
++    [T_PATCH_SMOOTH_FIGURES] = "Smoother figures",
++    [T_PATCH_SMOOTH_FIGURES_HINT] = "Settlers and buildings get smooth edges in place of steps when enlarged. Off, the edges stay as they were.",
++    [T_PATCH_HIDE_PANEL] = "Fold the side panel away",
++    [T_PATCH_HIDE_PANEL_HINT] = "The side panel slides out after 10 seconds without a touch. The golden grip at the edge or a double tap on a building brings it back.",
+     [T_TOOLS_TEXT] = "The game folder, the translation and ReSettlered IV's folders.",
+     [T_CHANGE_FOLDER] = "Choose another game folder…",
+     [T_UNPACK_INSTALLER] = "Unpack a GOG installer…",
+diff --git a/runtime/launcher_it.c b/runtime/launcher_it.c
+index fc61181..2188f67 100644
+--- a/runtime/launcher_it.c
++++ b/runtime/launcher_it.c
+@@ -137,6 +137,12 @@ static const char *const texts[T_COUNT] = {
+     [T_PATCH_SHARP_SCALING_HINT] = "Oltre il 100 %, ogni pixel dell'interfaccia cresce allo "
+         "stesso modo, sfumato solo dove due pixel si toccano. Se disattivato, alcune righe "
+         "e colonne si raddoppiano e altre no.",
++    [T_PATCH_FINE_FILTER] = "Mappa più nitida",
++    [T_PATCH_FINE_FILTER_HINT] = "Paesaggio, edifici e coloni sono più nitidi quando ingranditi. Se disattivato, sono più morbidi, come nell'originale.",
++    [T_PATCH_SMOOTH_FIGURES] = "Figure più lisce",
++    [T_PATCH_SMOOTH_FIGURES_HINT] = "Coloni ed edifici hanno bordi lisci invece che a gradini quando ingranditi. Se disattivato, i bordi restano come prima.",
++    [T_PATCH_HIDE_PANEL] = "Nascondi il pannello laterale",
++    [T_PATCH_HIDE_PANEL_HINT] = "Il pannello scompare a sinistra dopo 10 secondi senza tocchi. La maniglia dorata sul bordo o un doppio tocco su un edificio lo riporta.",
+     [T_TOOLS_TEXT] = "La cartella del gioco, la traduzione e le cartelle di ReSettlered IV.",
+     [T_CHANGE_FOLDER] = "Scegli un'altra cartella del gioco…",
+     [T_UNPACK_INSTALLER] = "Estrai un installer GOG…",
 diff --git a/runtime/main.c b/runtime/main.c
 index b19e1a6..cc1cd80 100644
 --- a/runtime/main.c
@@ -297,11 +1371,60 @@ index b19e1a6..cc1cd80 100644
      discord_init();
  #endif
      mods_init();
+diff --git a/runtime/module_tcc.c b/runtime/module_tcc.c
+index 733daa3..7f42802 100644
+--- a/runtime/module_tcc.c
++++ b/runtime/module_tcc.c
+@@ -47,12 +47,12 @@ static const struct {
+     S(render_on_gpu) S(ddraw_gpu_outline) S(vfs_lookup) S(vfs_lookup_game) S(vfs_write_path) S(vfs_delete)
+     S(settings_set) S(guest_alloc) S(guest_free) S(guest_call) S(rt_build_line) S(video_game_menu) S(video_display_modes) S(video_mode_size) S(video_show_as_chosen) S(video_game_size) S(video_text_field) S(ddraw_keep_rect) S(ddraw_put_back_rect)
+     S(video_has_window_modes) S(video_gui_test)
+-    S(ddraw_overlay) S(window_cursor) S(opt)
++    S(ddraw_overlay) S(ddraw_split) S(ddraw_slide) S(ddraw_hold) S(ddraw_draw_held) S(ddraw_pixel) S(video_panel_inset) S(window_cursor) S(opt)
+     /* C library, as declared in runtime/tcclibc */
+     S(memcpy) S(memmove) S(memset) S(memcmp) S(strlen) S(strcmp) S(strstr) S(strchr) S(atoi) S(snprintf)
+     S(malloc) S(free) S(fopen) S(fread) S(fwrite) S(fclose) S(fflush)
+     S(fabs) S(floor) S(ceil) S(trunc) S(nearbyint) S(sqrt) S(sin) S(cos) S(tan) S(atan2) S(exp2) S(log2)
+-    S(remainder) S(frexp) S(ldexp) S(floorf) S(fabsf) S(sqrtf) S(fminf) S(fmaxf) S(lroundf)
++    S(remainder) S(frexp) S(ldexp) S(floorf) S(expf) S(fabsf) S(sqrtf) S(fminf) S(fmaxf) S(lroundf)
+ };
+ #undef S
+ #undef G
 diff --git a/runtime/patchlist.h b/runtime/patchlist.h
-index 0eda2ae..1cebbb8 100644
+index 0eda2ae..f38f51e 100644
 --- a/runtime/patchlist.h
 +++ b/runtime/patchlist.h
-@@ -82,7 +82,7 @@ enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
+@@ -17,6 +17,9 @@ typedef enum {
+     P_PANEL_SCROLL,
+     P_MAP_UNDER_PANEL,
+     P_SHARP_SCALING,
++    P_FINE_FILTER,
++    P_SMOOTH_FIGURES,
++    P_HIDE_PANEL,
+     P_COUNT
+ } PatchId;
+ 
+@@ -70,6 +73,19 @@ static const PatchDef patch_defs[P_COUNT] = {
+      * source pixel the same size, blended only along its edges; off, nearest neighbour
+      * (runtime/win32/ddraw.c) */
+     [P_SHARP_SCALING] = {"sharp_scaling", 1, PATCH_COMFORT},
++    /* enlarged textures of the map (landscape, buildings, settlers) through a Catmull-Rom filter
++     * in place of bilinear: crisper, without steps; Metal only (runtime/gpu.c, tl_fine_msl.h) */
++    [P_FINE_FILTER] = {"fine_filter", 1, PATCH_COMFORT},
++    /* with fine_filter, enlarged settlers and buildings get smooth edges in place of steps (xBR);
++     * the landscape would turn blotchy; Metal only (runtime/gpu.c, tl_fine_msl.h) */
++    [P_SMOOTH_FIGURES] = {"smooth_figures", 1, PATCH_COMFORT},
++    /* the side panel slides out at the left after ten seconds without a touch and leaves a grip
++     * that brings it back; on by default on a phone's small screen (patches/s4/panel.c) */
++#ifdef __IPHONEOS__
++    [P_HIDE_PANEL] = {"hide_panel", 1, PATCH_COMFORT},
++#else
++    [P_HIDE_PANEL] = {"hide_panel", 0, PATCH_COMFORT},
++#endif
+ };
+ 
+ /* The chosen size (0, the game's own mode) and how it is shown (patches/s4/display.c,
+@@ -82,7 +98,7 @@ enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
  /* the in-game GUI's size in percent, 100 to 200; the map stays at the screen's own size
   * (patches/s4/uiscale.c) */
  #define SET_UI_SCALE "ui_scale"
@@ -310,6 +1433,176 @@ index 0eda2ae..1cebbb8 100644
  #define DEFAULT_UI_SCALE 200
  #else
  #define DEFAULT_UI_SCALE 100
+@@ -120,6 +136,17 @@ PanelPointer panel_pointer(uint32_t event, int x, int *y);
+ int panel_bar_width(void);
+ int panel_shown_y(uint32_t dialog_type, int y);
+ int panel_pointer_shift(void);
++/* room for a phone's rounded corner (panel.c), in GUI lines */
++int panel_inset(void);
++int panel_pointer_x(uint32_t event, int x, int *y);
++/* the panel sliding out (hide_panel) */
++bool panel_hides(void);
++void panel_map_point(int *x, int *y);
++void panel_slide_frame(void);
++PanelPointer panel_grip(uint32_t event, int x, int y);
++int panel_pointer_dx(void);
++int panel_shown_x(uint32_t dialog_type, int x);
++void panel_draw_room(void);
+ 
+ static inline int patch_get(PatchId p) { return settings_get(patch_defs[p].key, patch_defs[p].fallback); }
+ static inline bool patch_on(PatchId p) { return patch_get(p) != 0; }
+diff --git a/runtime/rt.h b/runtime/rt.h
+index 9228445..a7eca02 100644
+--- a/runtime/rt.h
++++ b/runtime/rt.h
+@@ -242,9 +242,19 @@ bool ddraw_gpu_outline(uint32_t obj, uint32_t rect, uint16_t color);
+ /* a rectangle of a surface kept aside, and put back into it later (once) */
+ void ddraw_keep_rect(uint32_t obj, int x, int y, int w, int h);
+ void ddraw_put_back_rect(void);
+-/* opaque host pixels (R, G, B, A bytes) onto a surface, for what the runtime draws into the game's
++/* host pixels (R, G, B, A bytes; blended by A) onto a surface, for what the runtime draws into the game's
+  * frame; on the card they are uploaded again only when changed */
+-void ddraw_overlay(uint32_t obj, int x, int y, int w, int h, const uint32_t *rgba, bool changed);
++void ddraw_overlay(int slot, uint32_t obj, int x, int y, int w, int h, const uint32_t *rgba, bool changed);
++/* blits to x, y put what is from `line` rows down by dx aside (0 rows: none); on the card only */
++void ddraw_split(int x, int y, int line, int dx);
++/* blits to one of n places (x, y pairs) go px further left, cut at the edge; px 0: none */
++void ddraw_slide(int px, int n, const int *places);
++/* blits to a place wait (on) until ddraw_draw_held draws them moved by dx, dy */
++void ddraw_hold(bool on, int x, int y);
++void ddraw_draw_held(int dx, int dy);
++/* a pixel of a surface the CPU owns as RGBA, 0 for others */
++uint32_t ddraw_pixel(uint32_t obj, int x, int y);
++int video_panel_inset(void);
+ /* post a message to the active top-level window (input from the host) */
+ void window_post(uint32_t msg, uint32_t wp, uint32_t lp);
+ /* host mouse input in display mode pixels; button 0 left, 1 right, 2 middle */
+diff --git a/runtime/tl_fine_msl.h b/runtime/tl_fine_msl.h
+new file mode 100644
+index 0000000..74b4a9d
+--- /dev/null
++++ b/runtime/tl_fine_msl.h
+@@ -0,0 +1,120 @@
++/* tl.frag for Metal with a third switch, mode.z: enlarged textures through a Catmull-Rom filter
++ * (16 texels) in place of bilinear. With mode.w, for the settlers and buildings, xBR over it. Written by hand; bindings as spirv-cross names them. */
++#ifndef S4R_TL_FINE_MSL_H
++#define S4R_TL_FINE_MSL_H
++
++static const char tl_fine_msl[] =
++    "#include <metal_stdlib>\n"
++    "using namespace metal;\n"
++    "constant float SMOOTH_SHARE = 0.7;     /* xBR alone shows every texel as a patch */\n"
++    "struct Mode { float4 m; };\n"
++    "struct Out { float4 c [[color(0)]]; };\n"
++    "struct In {\n"
++    "    float4 vd [[user(locn0)]];\n"
++    "    float4 vs [[user(locn1)]];\n"
++    "    float2 uv [[user(locn2)]];\n"
++    "    float4 fd [[user(locn3), flat]];\n"
++    "    float4 fs [[user(locn4), flat]];\n"
++    "};\n"
++    "static float4 weights(float t)\n"
++    "{\n"
++    "    float t2 = t * t, t3 = t2 * t;\n"
++    "    return float4(-0.5 * t3 + t2 - 0.5 * t, 1.5 * t3 - 2.5 * t2 + 1.0,\n"
++    "                  -1.5 * t3 + 2.0 * t2 + 0.5 * t, 0.5 * t3 - 0.5 * t2);\n"
++    "}\n"
++    "static float4 fine(texture2d<float> tex, sampler smp, float2 uv)\n"
++    "{\n"
++    "    float2 size = float2(tex.get_width(), tex.get_height());\n"
++    "    float2 p = uv * size - 0.5, base = floor(p), f = p - base;\n"
++    "    float4 wx = weights(f.x), wy = weights(f.y);\n"
++    "    float4 sum = 0.0, lo = 1.0, hi = 0.0;\n"
++    "    for (int y = 0; y < 4; y++)\n"
++    "        for (int x = 0; x < 4; x++) {\n"
++    "            /* texel centres, so the sampler gives the texel itself and wraps or clamps */\n"
++    "            float4 t = tex.sample(smp, (base + float2(x, y) - 0.5) / size, level(0));\n"
++    "            t.rgb *= t.a;       /* transparent texels bring no colour to an edge */\n"
++    "            sum += t * wx[x] * wy[y];\n"
++    "            if (x > 0 && x < 3 && y > 0 && y < 3) {\n"
++    "                lo = min(lo, t);\n"
++    "                hi = max(hi, t);\n"
++    "            }\n"
++    "        }\n"
++    "    sum = clamp(sum, lo, hi);   /* no halos beside hard edges */\n"
++    "    return sum.a > 0.0 ? float4(min(sum.rgb / sum.a, 1.0), sum.a) : float4(0.0);\n"
++    "}\n"
++    "/* xBR, level 2, after Hyllian: the texel under the point, cut at 45, 30 and 60 degrees where an edge\n"
++    " * runs through one of its corners. Each vector holds the four corners: bottom right, top right,\n"
++    " * top left, bottom left. */\n"
++    "static float key(float4 c) { return dot(c, float4(0.299, 0.587, 0.114, 0.6)); }\n"
++    "static float4 diff(float4 a, float4 b) { return abs(a - b); }\n"
++    "static float4 same(float4 a, float4 b) { return float4(diff(a, b) < 0.06); }\n"
++    "static float4 smooth_edges(texture2d<float> tex, sampler smp, float2 uv, float texels)\n"
++    "{\n"
++    "    float2 size = float2(tex.get_width(), tex.get_height());\n"
++    "    float2 p = uv * size, at = floor(p) + 0.5, f = p - floor(p);\n"
++    "    float4 t[5][5];\n"
++    "    for (int y = 0; y < 5; y++)\n"
++    "        for (int x = 0; x < 5; x++) {\n"
++    "            if ((x == 0 || x == 4) && (y == 0 || y == 4))\n"
++    "                continue;\n"
++    "            float4 c = tex.sample(smp, (at + float2(x - 2, y - 2)) / size, level(0));\n"
++    "            c.rgb *= c.a;\n"
++    "            t[y][x] = c;\n"
++    "        }\n"
++    "    float4 B = t[1][2], D = t[2][1], E = t[2][2], F = t[2][3], H = t[3][2];\n"
++    "    float4 b = float4(key(B), key(D), key(H), key(F));\n"
++    "    float4 c = float4(key(t[1][3]), key(t[1][1]), key(t[3][1]), key(t[3][3]));\n"
++    "    float4 e = float4(key(E));\n"
++    "    float4 d = b.yzwx, fv = b.wxyz, g = c.zwxy, h = b.zwxy, i = c.wxyz;\n"
++    "    float4 i4 = float4(key(t[3][4]), key(t[0][3]), key(t[1][0]), key(t[4][1]));\n"
++    "    float4 i5 = float4(key(t[4][3]), key(t[1][4]), key(t[0][1]), key(t[3][0]));\n"
++    "    float4 h5 = float4(key(t[4][2]), key(t[2][4]), key(t[0][2]), key(t[2][0]));\n"
++    "    float4 f4 = h5.yzwx;\n"
++    "    const float4 Ao = float4(1, -1, -1, 1), Bo = float4(1, 1, -1, -1), Co = float4(1.5, 0.5, -0.5, 0.5);\n"
++    "    const float4 Bx = float4(0.5, 2, -0.5, -2), Cx = float4(1, 1, -0.5, 0);\n"
++    "    const float4 By = float4(2, 0.5, -2, -0.5), Cy = float4(2, 0, -1, 0.5);\n"
++    "    float4 fx = Ao * f.y + Bo * f.x, fl = Ao * f.y + Bx * f.x, fu = Ao * f.y + By * f.x;\n"
++    "    float4 dl = float4(0.5, 1, 0.5, 1) * texels, du = float4(1, 0.5, 1, 0.5) * texels;\n"
++    "    float4 one = 1.0;\n"
++    "    float4 lv0 = float4(e != fv) * float4(e != h);\n"
++    "    float4 lv1 = lv0 * saturate((one - same(fv, b)) * (one - same(fv, c)) + (one - same(h, d)) * (one - same(h, g)) +\n"
++    "                                same(e, i) * ((one - same(fv, f4)) * (one - same(fv, i4)) +\n"
++    "                                              (one - same(h, h5)) * (one - same(h, i5))) +\n"
++    "                                same(e, g) + same(e, c));\n"
++    "    float4 left2 = float4(e != g) * float4(d != g), up2 = float4(e != c) * float4(b != c);\n"
++    "    float4 w1 = diff(e, c) + diff(e, g) + diff(i, h5) + diff(i, f4) + 4 * diff(h, fv);\n"
++    "    float4 w2 = diff(h, d) + diff(h, i5) + diff(fv, i4) + diff(fv, b) + 4 * diff(e, i);\n"
++    "    float4 edge = float4(w1 < w2) * lv1;\n"
++    "    float4 k = max(max(saturate((fl + dl - Cx) / (2 * dl)) * float4(2 * diff(fv, g) <= diff(h, c)) * left2 * edge,\n"
++    "                       saturate((fu + du - Cy) / (2 * du)) * float4(diff(fv, g) >= 2 * diff(h, c)) * up2 * edge),\n"
++    "                   saturate((fx + texels - Co) / (2 * texels)) * edge);\n"
++    "    float4 px = float4(diff(e, fv) <= diff(e, h));\n"
++    "    float4 r1 = mix(mix(E, mix(H, F, px.x), k.x), mix(B, D, px.z), k.z);\n"
++    "    float4 r2 = mix(mix(E, mix(F, B, px.y), k.y), mix(D, H, px.w), k.w);\n"
++    "    float4 a1 = abs(E - r1), a2 = abs(E - r2);\n"
++    "    float4 r = dot(a2, one) >= dot(a1, one) ? r2 : r1;\n"
++    "    return r;\n"
++    "}\n"
++    "fragment Out main0(In in [[stage_in]], constant Mode &mode [[buffer(0)]],\n"
++    "                   texture2d<float> tex [[texture(0)]], sampler smp [[sampler(0)]])\n"
++    "{\n"
++    "    float2 size = float2(tex.get_width(), tex.get_height());\n"
++    "    float2 step = fwidth(in.uv) * size;\n"
++    "    float4 d = mode.m.x > 0.5 ? in.fd : in.vd, s = mode.m.x > 0.5 ? in.fs : in.vs;\n"
++    "    /* only where a texel covers more than a pixel */\n"
++    "    float reach = max(step.x, step.y);\n"
++    "    float4 t = mode.m.z > 0.5 && reach < 0.99 ? fine(tex, smp, in.uv) : tex.sample(smp, in.uv);\n"
++    "    if (mode.m.z > 0.5 && mode.m.w > 0.5 && reach < 0.99) {\n"
++    "        float4 x = smooth_edges(tex, smp, in.uv, reach);\n"
++    "        float4 m = mix(float4(t.rgb * t.a, t.a), x, SMOOTH_SHARE);\n"
++    "        t = m.a > 0.0 ? float4(min(m.rgb / m.a, 1.0), m.a) : float4(0.0);\n"
++    "    }\n"
++    "    float3 rgb = t.rgb * d.rgb;\n"
++    "    if (mode.m.y > 0.5)\n"
++    "        rgb = min(rgb + s.rgb, float3(1.0));\n"
++    "    Out o;\n"
++    "    o.c = float4(rgb, t.a);\n"
++    "    return o;\n"
++    "}\n"
++    ;
++#endif
 diff --git a/runtime/ui.c b/runtime/ui.c
 index 9ddd1ec..3f9575e 100644
 --- a/runtime/ui.c
@@ -344,7 +1637,7 @@ index 9ddd1ec..3f9575e 100644
              k = SDLK_ESCAPE;
  #endif
 diff --git a/runtime/video.c b/runtime/video.c
-index 0f22fdc..2f41396 100644
+index 0f22fdc..e965ced 100644
 --- a/runtime/video.c
 +++ b/runtime/video.c
 @@ -5,8 +5,10 @@
@@ -359,7 +1652,15 @@ index 0f22fdc..2f41396 100644
  #endif
  #include "host.h"
  #include "icon.h"
-@@ -111,7 +113,7 @@ static bool chosen_size(int *w, int *h)
+@@ -34,6 +36,7 @@ static SDL_Rect text_field;
+ static float lift;
+ /* Android: frame pixels left of and above the frame, a camera cutout's strip kept black */
+ static SDL_FPoint pad;
++static int covered_left;         /* video_panel_inset() */
+ static bool (*gui_test)(int x, int y);
+ static void fit_frame(bool again);
+ static SDL_Texture *gpu_view;           /* last_gpu wrapped for the renderer */
+@@ -111,7 +114,7 @@ static bool chosen_size(int *w, int *h)
   * holds for the 800x600 menus too, scaled into it, so the screen and the window stay put. */
  static void show_as_chosen(int w, int h)
  {
@@ -368,7 +1669,7 @@ index 0f22fdc..2f41396 100644
      return;
  #endif
      int how = settings_get(SET_DISPLAY_MODE, -1);
-@@ -150,7 +152,7 @@ void video_mode_size(int *w, int *h)
+@@ -150,7 +153,7 @@ void video_mode_size(int *w, int *h)
      *h = mode_h;
  }
  
@@ -377,7 +1678,7 @@ index 0f22fdc..2f41396 100644
  /* the window's pixels beside a camera cutout, which a frame fills */
  static bool screen_room(int *w, int *h)
  {
-@@ -167,7 +169,7 @@ static bool screen_room(int *w, int *h)
+@@ -167,7 +170,7 @@ static bool screen_room(int *w, int *h)
   * 4 (as desktop modes are) and rounded down, so the room's own size stays 1:1. */
  static int screen_sizes(int (*sizes)[2], int max)
  {
@@ -386,7 +1687,7 @@ index 0f22fdc..2f41396 100644
      const int count = (int)(sizeof heights / sizeof *heights);
      int rw, rh, n = 0;
      if (!screen_room(&rw, &rh))
-@@ -192,7 +194,7 @@ static int screen_sizes(int (*sizes)[2], int max)
+@@ -192,7 +195,7 @@ static int screen_sizes(int (*sizes)[2], int max)
   * keeps the game's 1280x1024. */
  bool video_desktop_size(int *w, int *h)
  {
@@ -395,7 +1696,7 @@ index 0f22fdc..2f41396 100644
      int s[16][2], n = screen_sizes(s, 16);
      if (n) {
          *w = s[n - 1][0], *h = s[n - 1][1];
-@@ -216,7 +218,7 @@ bool video_game_size(int *w, int *h)
+@@ -216,7 +219,7 @@ bool video_game_size(int *w, int *h)
  {
      if (!chosen_size(w, h))
          return video_desktop_size(w, h);
@@ -404,7 +1705,7 @@ index 0f22fdc..2f41396 100644
      int s[16][2], n = screen_sizes(s, 16), best = 0;
      for (int i = 1; i < n; i++)
          if (abs(s[i][1] - *h) < abs(s[best][1] - *h))
-@@ -229,7 +231,7 @@ bool video_game_size(int *w, int *h)
+@@ -229,7 +232,7 @@ bool video_game_size(int *w, int *h)
  
  bool video_has_window_modes(void)
  {
@@ -413,7 +1714,7 @@ index 0f22fdc..2f41396 100644
      return false;
  #else
      return true;
-@@ -242,7 +244,7 @@ bool video_on_gui(int x, int y) { return gui_test && gui_test(x, y); }
+@@ -242,7 +245,7 @@ bool video_on_gui(int x, int y) { return gui_test && gui_test(x, y); }
  
  int video_display_modes(int (*sizes)[2], int max)
  {
@@ -422,7 +1723,7 @@ index 0f22fdc..2f41396 100644
      int on_screen = screen_sizes(sizes, max);
      if (on_screen)
          return on_screen;
-@@ -292,8 +294,9 @@ void video_set_mode(int w, int h)
+@@ -292,8 +295,9 @@ void video_set_mode(int w, int h)
          SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_Y_NUMBER, SDL_WINDOWPOS_CENTERED_DISPLAY(display));
          SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_WIDTH_NUMBER, w * s);
          SDL_SetNumberProperty(p, SDL_PROP_WINDOW_CREATE_HEIGHT_NUMBER, h * s);
@@ -433,7 +1734,7 @@ index 0f22fdc..2f41396 100644
  #else
          SDL_SetBooleanProperty(p, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);
  #endif
-@@ -301,7 +304,7 @@ void video_set_mode(int w, int h)
+@@ -301,7 +305,7 @@ void video_set_mode(int w, int h)
          SDL_DestroyProperties(p);
          if (!window)
              fatal("SDL window: %s", SDL_GetError());
@@ -442,7 +1743,7 @@ index 0f22fdc..2f41396 100644
          video_window_icon(window);
  #endif
          /* the GPU device only for the Direct3D path, so the software
-@@ -327,7 +330,7 @@ void video_set_mode(int w, int h)
+@@ -327,7 +331,7 @@ void video_set_mode(int w, int h)
          video_show_cursor(cursor_shown);
          /* WM_CHAR for typed text (player names, chat); on Android only while a field has the
           * focus (video_text_field), as the screen keyboard covers the game */
@@ -451,16 +1752,39 @@ index 0f22fdc..2f41396 100644
          SDL_StartTextInput(window);
  #endif
      }
-@@ -420,7 +423,7 @@ static void fit_frame(bool again)
+@@ -413,14 +417,30 @@ static void stats_draw(void)
+     SDL_SetRenderScale(renderer, 1, 1);
+ }
+ 
++/* iPhone: the frame's pixels at the left that the rounded corner covers, negative when the camera
++ * is there too; the side panel makes room (patches/s4/panel.c). The setting is for tests. */
++#ifdef __IPHONEOS__
++int ios_panel_inset(void);        /* ios/ios_platform.m */
++#endif
++int video_panel_inset(void) { return settings_get("panel_inset", covered_left); }
++
+ /* The frame keeps its aspect and fills the window, with bars if needed. On Android a frame that
+  * would reach under a camera cutout moves beside it: the logical size takes in the cutout's strip,
+  * which stays black. Fitted again when the size, the window or the cutout (a turned phone) changes. */
+ static void fit_frame(bool again)
  {
      static int fitted[8];
++#ifdef __IPHONEOS__
++    int left = ios_panel_inset(), pw, ph;
++    covered_left = 0;
++    if (left && mode_w > 0 && mode_h > 0 && SDL_GetWindowSizeInPixels(window, &pw, &ph)) {
++        float s = SDL_min((float)pw / (float)mode_w, (float)ph / (float)mode_h);
++        int covered = (int)SDL_ceilf(((float)SDL_abs(left) - ((float)pw - (float)mode_w * s) / 2) / s);
++        covered_left = covered <= 0 ? 0 : left < 0 ? -covered : covered;
++    }
++#endif
      int cut[4] = {0}, ow = 0, oh = 0;
 -#ifdef __ANDROID__
 +#if defined(__ANDROID__) || defined(__IPHONEOS__)
      android_cutout(&cut[0], &cut[1], &cut[2], &cut[3]);
      SDL_GetWindowSizeInPixels(window, &ow, &oh);
  #endif
-@@ -449,7 +452,7 @@ static void fit_frame(bool again)
+@@ -449,7 +469,7 @@ static void fit_frame(bool again)
  static void update_lift(void)
  {
      lift = 0;
@@ -469,7 +1793,7 @@ index 0f22fdc..2f41396 100644
      float covered = android_keyboard_cover();
      int ww, wh;
      float x, top;
-@@ -900,7 +903,7 @@ void video_text_field(int x, int y, int w, int h)
+@@ -900,7 +920,7 @@ void video_text_field(int x, int y, int w, int h)
      if (had != (w > 0))
          DEBUG("text field %s at %d,%d %dx%d", w > 0 ? "focused" : "left", x, y, w, h);
      text_field = (SDL_Rect){x, y, w, h};
@@ -478,7 +1802,7 @@ index 0f22fdc..2f41396 100644
      if (window && had != (w > 0)) {
          if (w > 0)
              SDL_StartTextInput(window);
-@@ -920,7 +923,7 @@ void video_pump(void)
+@@ -920,7 +940,7 @@ void video_pump(void)
          return;
      SDL_Event e;
      while (SDL_PollEvent(&e)) {
@@ -487,7 +1811,7 @@ index 0f22fdc..2f41396 100644
          /* Keep SDL's touch mouse for launcher pages, including the in-game menu. */
          if ((e.type == SDL_EVENT_MOUSE_MOTION && e.motion.which == SDL_TOUCH_MOUSEID) ||
              ((e.type == SDL_EVENT_MOUSE_BUTTON_DOWN || e.type == SDL_EVENT_MOUSE_BUTTON_UP) &&
-@@ -928,7 +931,7 @@ void video_pump(void)
+@@ -928,7 +948,7 @@ void video_pump(void)
              continue;
  #endif
          switch (e.type) {
@@ -496,7 +1820,7 @@ index 0f22fdc..2f41396 100644
          case SDL_EVENT_WINDOW_FOCUS_LOST:
              android_cancel_touch();
              break;
-@@ -954,7 +957,7 @@ void video_pump(void)
+@@ -954,7 +974,7 @@ void video_pump(void)
          case SDL_EVENT_KEY_DOWN:
          case SDL_EVENT_KEY_UP: {
              bool ext;
@@ -505,3 +1829,193 @@ index 0f22fdc..2f41396 100644
              if (e.key.scancode == SDL_SCANCODE_AC_BACK)
                  e.key.scancode = SDL_SCANCODE_ESCAPE;
  #endif
+diff --git a/runtime/win32/ddraw.c b/runtime/win32/ddraw.c
+index 998f07e..3072c7e 100644
+--- a/runtime/win32/ddraw.c
++++ b/runtime/win32/ddraw.c
+@@ -948,6 +948,102 @@ static void sharp_update(Surface *s, int sx0, int sy0, int sx1, int sy1, int dw,
+     free(t);
+ }
+ 
++static struct {
++    int x, y, line, dx;
++} split;
++
++void ddraw_split(int x, int y, int line, int dx)
++{
++    split.x = x, split.y = y, split.line = line, split.dx = dx;
++}
++
++uint32_t ddraw_pixel(uint32_t obj, int x, int y)
++{
++    Surface *s = surface_of(obj, "ddraw_pixel");
++    if (s->gpu_owned || x < 0 || y < 0 || x >= s->w || y >= s->h || RD32(s->pf + 16) != 0xf800)
++        return 0;
++    uint32_t c = *pix(s, x, y);
++    return (c >> 11) * 255 / 31 | (c >> 5 & 63) * 255 / 63 << 8 | (c & 31) * 255 / 31 << 16 | 0xff000000u;
++}
++
++#define SLIDE_MAX 12
++static struct {
++    int px, n, at[SLIDE_MAX][2];
++} slide;
++
++void ddraw_slide(int px, int n, const int *places)
++{
++    slide.px = px, slide.n = n < SLIDE_MAX ? n : SLIDE_MAX;
++    if (slide.n > 0)
++        memcpy(slide.at, places, (size_t)slide.n * sizeof *slide.at);
++}
++
++static int slide_of(int x, int y)
++{
++    for (int i = 0; slide.px && i < slide.n; i++)
++        if (slide.at[i][0] == x && slide.at[i][1] == y)
++            return slide.px;
++    return 0;
++}
++
++/* a blit that may begin left of the target, or lie there whole */
++static void cut_blit(GpuTex *d, int dx0, int dy0, int dx1, int dy1, GpuTex *s, int sx0, int sy0, int sx1, int sy1,
++                     bool keyed)
++{
++    if (dx1 <= 0)
++        return;
++    if (dx0 < 0)
++        sx0 += (int)((int64_t)-dx0 * (sx1 - sx0) / (dx1 - dx0)), dx0 = 0;
++    gpu_blit(d, dx0, dy0, dx1, dy1, s, sx0, sy0, sx1, sy1, keyed);
++}
++
++/* blits kept back for the end of the GUI's drawing in the same frame */
++#define HELD_MAX 4
++typedef struct {
++    Surface *d;
++    const Surface *s;
++    int to[4], from[4];
++    bool keyed;
++    uint16_t key;
++} HeldBlit;
++
++static struct {
++    bool on;
++    int x, y, n;
++    HeldBlit blits[HELD_MAX];
++} held;
++
++static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *s, int sx0, int sy0, int sx1,
++                 int sy1, bool keyed, uint16_t key);
++
++void ddraw_hold(bool on, int x, int y) { held.on = on, held.x = x, held.y = y, held.n = 0; }
++
++void ddraw_draw_held(int dx, int dy)
++{
++    int n = held.n;
++    held.on = false, held.n = 0;
++    for (int i = 0; i < n; i++) {
++        const HeldBlit *b = &held.blits[i];
++        blit(b->d, b->to[0] + dx, b->to[1] + dy, b->to[2] + dx, b->to[3] + dy, b->s, b->from[0], b->from[1], b->from[2],
++             b->from[3], b->keyed, b->key);
++    }
++}
++
++static void split_blit(GpuTex *d, int dx0, int dy0, int dx1, int dy1, GpuTex *s, int sx0, int sy0, int sx1, int sy1,
++                       bool keyed)
++{
++    int m = split.line, by = slide_of(dx0, dy0);
++    bool whole = m <= 0 || dx0 != split.x || dy0 != split.y || m >= dy1 - dy0;
++    dx0 -= by, dx1 -= by;
++    if (whole) {
++        cut_blit(d, dx0, dy0, dx1, dy1, s, sx0, sy0, sx1, sy1, keyed);
++        return;
++    }
++    int sm = sy0 + (int)((int64_t)(sy1 - sy0) * m / (dy1 - dy0));
++    cut_blit(d, dx0, dy0, dx1, dy0 + m, s, sx0, sy0, sx1, sm, keyed);
++    cut_blit(d, dx0 + split.dx, dy0 + m, dx1 + split.dx, dy1, s, sx0, sm, sx1, sy1, keyed);
++}
++
+ /* An enlargement of a whole-colour surface the CPU owns (the GUI at an interface size above
+  * 100 %, the minimap's picture) goes through sharp_update unless sharp_scaling is off */
+ static bool sharp_blit(Surface *d, int dx0, int dy0, int dx1, int dy1, Surface *s, int sx0, int sy0, int sx1, int sy1,
+@@ -983,7 +1079,7 @@ static bool sharp_blit(Surface *d, int dx0, int dy0, int dx1, int dy1, Surface *
+             free(part);
+             s->big_up[0] = s->big_up[2] = 0;
+         }
+-        gpu_blit(d->gpu, dx0, dy0, dx1, dy1, s->big_gpu, 0, 0, dw, dh, keyed);
++        split_blit(d->gpu, dx0, dy0, dx1, dy1, s->big_gpu, 0, 0, dw, dh, keyed);
+         return true;
+     }
+     static uint16_t red[256], green[256], blue[256];
+@@ -1020,6 +1116,21 @@ static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *
+               "0x%08x",
+               RD32(s->pf + 16), RD32(s->pf + 20), RD32(s->pf + 24), RD32(s->pf + 28), RD32(d->pf + 16),
+               RD32(d->pf + 20), RD32(d->pf + 24), RD32(d->pf + 28), RD(ESP));
++    if (held.on && dx0 == held.x && dy0 == held.y && held.n < HELD_MAX) {
++        held.blits[held.n++] = (HeldBlit){d, s, {dx0, dy0, dx1, dy1}, {sx0, sy0, sx1, sy1}, keyed, key};
++        return;
++    }
++    int by = d->gpu_owned ? 0 : slide_of(dx0, dy0);
++    if (by) {
++        dx0 -= by, dx1 -= by;
++        if (dx1 <= 0)
++            return;
++        if (dx0 < 0)
++            sx0 += (int)((int64_t)-dx0 * sw / dw), dx0 = 0;
++        dw = dx1 - dx0, sw = sx1 - sx0;
++        if (sw <= 0)
++            return;
++    }
+     if (sharp_blit(d, dx0, dy0, dx1, dy1, (Surface *)s, sx0, sy0, sx1, sy1, keyed, key))
+         return;
+     if (s->gpu_owned) {
+@@ -1043,7 +1154,7 @@ static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *
+         return;
+     }
+     if (d->gpu_owned) {
+-        gpu_blit(d->gpu, dx0, dy0, dx1, dy1, gpu_source((Surface *)s, keyed, key), sx0, sy0, sx1, sy1, keyed);
++        split_blit(d->gpu, dx0, dy0, dx1, dy1, gpu_source((Surface *)s, keyed, key), sx0, sy0, sx1, sy1, keyed);
+         return;
+     }
+     touch_rect(d, dx0, dy0, dx1, dy1);
+@@ -1072,23 +1183,26 @@ static void blit(Surface *d, int dx0, int dy0, int dx1, int dy1, const Surface *
+     free(tmp);
+ }
+ 
+-void ddraw_overlay(uint32_t obj, int x, int y, int w, int h, const uint32_t *rgba, bool changed)
++void ddraw_overlay(int slot, uint32_t obj, int x, int y, int w, int h, const uint32_t *rgba, bool changed)
+ {
+-    static GpuTex *tex;
+-    static int tex_w, tex_h;
++    static struct {
++        GpuTex *tex;
++        int w, h;
++    } kept[9];
++    GpuTex *tex = kept[slot].tex;
+     Surface *d = surface_of(obj, "ddraw_overlay");
+     if (w <= 0 || h <= 0)
+         return;
+     if (d->gpu_owned) {
+-        if (!tex || tex_w < w || tex_h < h) {
++        if (!tex || kept[slot].w < w || kept[slot].h < h) {
+             gpu_tex_free(tex);
+-            tex = gpu_tex_new(w, h);
+-            tex_w = w, tex_h = h;
++            tex = kept[slot].tex = gpu_tex_new(w, h);
++            kept[slot].w = w, kept[slot].h = h;
+             changed = true;
+         }
+         if (changed)
+             gpu_tex_upload(tex, rgba, 0, 0, w, h);
+-        gpu_blit(d->gpu, x, y, x + w, y + h, tex, 0, 0, w, h, false);
++        cut_blit(d->gpu, x, y, x + w, y + h, tex, 0, 0, w, h, true);
+         return;
+     }
+     if (RD32(d->pf + 16) != 0xf800 || RD32(d->pf + 20) != 0x7e0 || RD32(d->pf + 24) != 0x1f)
+@@ -1099,6 +1213,8 @@ void ddraw_overlay(uint32_t obj, int x, int y, int w, int h, const uint32_t *rgb
+         uint16_t *out = pix(d, 0, py);
+         for (int px = x0; px < x1; px++) {
+             uint32_t c = in[px - x];
++            if (c >> 24 < 128)
++                continue;
+             out[px] = (uint16_t)((c & 0xf8) << 8 | (c >> 10 & 0x3f) << 5 | (c >> 19 & 0x1f));
+         }
+     }

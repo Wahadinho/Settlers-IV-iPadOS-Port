@@ -36,3 +36,10 @@ This document summarizes every architectural, runtime, graphics, input, and pack
 - **Scene-Aware UIKit Window:** Attaches to the active foreground `UIWindowScene` before SDL3 initializes its rendering loop, presenting a *Settlers IV*-themed interface with Cinzel typography and a CoreImage-filtered (`CIColorControls` + `CIVignette`) background slideshow.
 - **Built-in GOG Extractor (`inno_unpack`):** Integrates `UIDocumentPickerViewController` (`asCopy:YES` for universal compatibility with TrollStore, SideStore, AltStore, Feather, and LiveContainer) and runs `inno_unpack()` on a background queue with live MB/percentage progress updates.
 - **Files App Integration:** Redirects `opt.game_dir`, `opt.user_dir`, logs (`resettlered4.log`), and savegames directly to the app's `Documents` directory with `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` enabled.
+
+## 7. Side Panel, Phone Screens & Sharper Map (`patches/s4/panel.c`, `patches/s4/uiscale.c`, `runtime/gpu.c`, `runtime/win32/ddraw.c`)
+
+- **Switches:** `hide_panel`, `fine_filter` and `smooth_figures` are entries in `runtime/patchlist.h` and can be turned off one by one. All three are on by default on iOS; `hide_panel` is off elsewhere.
+- **Side Panel:** The game's GUI engine keeps its layout. Only the blits and the pointer are moved, so the panel can slide out, leave a grip, and make room for a phone's rounded corner (`ios_panel_inset()` in `ios/ios_platform.m`, 0 on iPads).
+- **Filter:** `runtime/tl_fine_msl.h` is a hand-written Metal version of `tl.frag`. It only acts where a texel covers more than a pixel; other backends keep their shader.
+- **Base:** `patches/ios-port.patch` applies to ReSettlered IV v1.2.5 (`fa398d6`), not to v1.2.6.
