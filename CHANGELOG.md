@@ -10,6 +10,7 @@ All notable changes to the **Settlers IV — iPadOS Port** are documented in thi
 - **Smoother figures (`smooth_figures`, Metal only):** Enlarged settlers and buildings get smooth edges (xBR) in place of steps.
 - **Rounded corners on iPhones:** The top of the side panel moves clear of the screen's corner and the camera; the room beside it is filled with the panel's own stone.
 - **120 Hz on iPhones (`ios/Info.plist`):** `CADisableMinimumFrameDurationOnPhone`.
+- **Touch Controls card (`ios/ios_launcher.m`):** Lists the double tap on a building.
 - **Small buttons for fingers (`touch_reach`):** A touch just beside a small button of the menus or the side panel presses it, such as the arrows of the map settings. Locked buttons stay locked, and the minimap keeps its touches.
 
 ### Changed
