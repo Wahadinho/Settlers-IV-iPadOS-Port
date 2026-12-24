@@ -172,10 +172,18 @@ index cd7c844..04f9000 100644
          }
          if (touch.dragging)
 diff --git a/patches/s4/gog/addr.h b/patches/s4/gog/addr.h
-index 6051111..daf3cc4 100644
+index 6051111..5271aa5 100644
 --- a/patches/s4/gog/addr.h
 +++ b/patches/s4/gog/addr.h
-@@ -239,6 +239,7 @@
+@@ -135,6 +135,7 @@
+ /* GuiEngine's text field with the input focus (control types 5 and 0x14), 0 for none. The
+  * record's words from +0 are x, y, width and height in its dialog; the byte at +0x1f is the
+  * dialog's index in the set. IGuiEngine::RenderGui (stdcall this) runs every frame. */
++#define GUI_PRESSED 0x18811b10u         /* the control held down, its record from +2 on */
+ #define GUI_FOCUS 0x18811b14u
+ #define GUI_FIELD_DIALOG 0x1fu
+ #define FN_GUI_RENDER 18807850
+@@ -239,6 +240,7 @@
  #define PANEL_SHORT_HEIGHT 600
  /* the small view in screen pixels (y with the window's origin), as EnableCameraWindow keeps it;
   * RenderFrame draws the view while the width is above 0 (0x18c05889) */
@@ -183,7 +191,7 @@ index 6051111..daf3cc4 100644
  #define CAMERA_Y 0x18c39044u
  #define CAMERA_W 0x18c39048u
  #define CAMERA_H 0x18c3904cu
-@@ -260,6 +261,7 @@
+@@ -260,6 +262,7 @@
  #define GFX_GUI_SRC 0x18c40d60u
  #define GFX_GUI_SHOWN 0x18c40d50u
  #define GFX_ENGINE_BACK 0x3cu
@@ -192,7 +200,7 @@ index 6051111..daf3cc4 100644
  /* f_18c08a40 makes the GUI surfaces for a game from the table at 0x18c33470, 0x1c bytes each: width
   * and height for the classes up to 800x600, up to 1024x768 and larger, then the lowest class that
 diff --git a/patches/s4/panel.c b/patches/s4/panel.c
-index 13e8f8a..2633fd3 100644
+index 13e8f8a..8c168ef 100644
 --- a/patches/s4/panel.c
 +++ b/patches/s4/panel.c
 @@ -8,6 +8,7 @@
@@ -203,7 +211,7 @@ index 13e8f8a..2633fd3 100644
  #include "patchlist.h"
  
  /* the GUI set's format (docs/game-notes.md, GUI sets, dialogs and GUI surfaces) */
-@@ -127,6 +128,403 @@ static int scroll_max(void)
+@@ -127,6 +128,406 @@ static int scroll_max(void)
  
  static void scroll_to(int v, int max) { offset = v < 0 ? 0 : v > max ? max : v; }
  
@@ -340,6 +348,9 @@ index 13e8f8a..2633fd3 100644
 +    float left = MAP_X + (MAP_Y + MINIMAP_H - v) / 2;
 +    return fmaxf(fmaxf(left - u, u - left - (MINIMAP_W - MINIMAP_H / 2)) * 0.894f, fmaxf(MAP_Y - v, v - MAP_Y - MINIMAP_H));
 +}
++
++/* a point of the head as GuiEngine has it, on the minimap in its place */
++bool panel_on_minimap(int x, int y) { return RD(MAP_HANDLER) && map_edge((float)x, (float)y) <= 0; }
 +
 +static bool on_map(int x, int y)
 +{
@@ -607,7 +618,7 @@ index 13e8f8a..2633fd3 100644
  /* GuiEngine's open dialog of a type in the set, 0 for none, and where the set places it in GUI
   * lines. While a map starts the table still holds the menus' indices for the new set. */
  static uint32_t open_dialog(uint32_t type, Rect *r)
-@@ -143,8 +541,6 @@ static uint32_t open_dialog(uint32_t type, Rect *r)
+@@ -143,8 +544,6 @@ static uint32_t open_dialog(uint32_t type, Rect *r)
      return d;
  }
  
@@ -616,7 +627,7 @@ index 13e8f8a..2633fd3 100644
  /* a list or its slider of a column's dialog at a point of the column's layout */
  static bool list_at(int x, int y)
  {
-@@ -292,13 +688,43 @@ static struct {
+@@ -292,13 +691,43 @@ static struct {
  } kept[GFX_GUI_SURFACES];
  static uint32_t moved;
  
@@ -661,7 +672,7 @@ index 13e8f8a..2633fd3 100644
      int top = (int)RD(r + 4) - by, bottom = (int)RD(r + 12) - by;
      int y0 = top > from ? top : from, y1 = bottom < to ? bottom : to;
      if (y1 <= y0) {
-@@ -318,18 +744,110 @@ static void move_surface(uint32_t i, int by, int from, int to)
+@@ -318,18 +747,110 @@ static void move_surface(uint32_t i, int by, int from, int to)
  void panel_draw_begin(void)
  {
      moved = 0;
@@ -779,7 +790,7 @@ index 13e8f8a..2633fd3 100644
      for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++) {
          if (!(moved >> i & 1))
              continue;
-@@ -481,27 +999,232 @@ void panel_draw_bar(void)
+@@ -481,27 +1002,232 @@ void panel_draw_bar(void)
      if (!max || !wrap || !(back = RD(wrap + GFX_WRAPPED_SURFACE)))
          return;
      Bar b = bar_for(max);
@@ -1017,7 +1028,7 @@ index 13e8f8a..2633fd3 100644
          WD(CAMERA_W, 0);
  }
  
-@@ -509,6 +1232,7 @@ void panel_view_end(void)
+@@ -509,6 +1235,7 @@ void panel_view_end(void)
  {
      if (!scrolling)
          return;
@@ -1025,7 +1036,7 @@ index 13e8f8a..2633fd3 100644
      WD(CAMERA_Y, view_y);
      WD(CAMERA_W, view_w);
      WD(CAMERA_H, view_h);
-@@ -521,6 +1245,17 @@ static bool gui_at(int x, int y)
+@@ -521,6 +1248,17 @@ static bool gui_at(int x, int y)
      if (!RD(MAP_HANDLER))
          return true;
      x = x * 100 / ui_percent(), y = y * 100 / ui_percent();
@@ -1043,6 +1054,90 @@ index 13e8f8a..2633fd3 100644
      if (scroll_max() && x < PANEL_W + BAR_W && y < gui_lines())
          return true;
      for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++) {
+diff --git a/patches/s4/reach.c b/patches/s4/reach.c
+new file mode 100644
+index 0000000..e90fc0e
+--- /dev/null
++++ b/patches/s4/reach.c
+@@ -0,0 +1,78 @@
++/* A finger covers about 44 points of a phone, many of the game's buttons are 12 to 20. With
++ * touch_reach a touch beside a small one means it: the pointer GuiEngine gets goes to its edge. A
++ * touch on any control stays there, one beside a locked button does not go to another, and larger
++ * buttons reach less. Dialogs only, so the map keeps its touches. */
++#include "addr.h"
++#include "patchlist.h"
++
++/* the GUI set's format (docs/game-notes.md, GUI sets, dialogs and GUI surfaces) */
++#define SET_DIALOGS 4u
++#define SET_SIZE 12u
++#define SET_OFFSETS 16u
++#define DIALOG_CONTROLS 12u
++#define DIALOG_HEAD 14u
++#define CONTROL 36u
++#define C_TYPE 26u
++#define C_FLAGS 29u
++#define F_LOCKED 4u
++#define F_HIDDEN 8u
++#define TYPES 14            /* GuiEngine asks them from the last one down (0x18805ff0) */
++
++#define FINGER 56           /* what a control is to measure for a finger, in GUI lines */
++#define REACH 18            /* and the most it gets at each side */
++
++/* 0 texts, pictures and sliders; what takes a click (tables at 0x18805f8c and 0x18805fcc) */
++static bool takes_click(uint32_t type)
++{
++    return type < 0x15 && (0x1e202fu >> type & 1);
++}
++
++static int more(int size) { return size >= FINGER ? 0 : (FINGER - size) / 2 < REACH ? (FINGER - size) / 2 : REACH; }
++
++/* how far v lies outside lo..hi (both on it, as GuiEngine counts) */
++static int outside(int v, int lo, int hi) { return v < lo ? v - lo : v > hi ? v - hi : 0; }
++
++void gui_reach(int *px, int *py)
++{
++    uint32_t set = RD(GUI_SET);
++    int x = *px, y = *py;
++    if (!patch_on(P_TOUCH_REACH) || !set)
++        return;
++    uint32_t dragged = RD(GUI_PRESSED);
++    if (dragged && !takes_click(RB(dragged + C_TYPE - 2)))
++        return;
++    for (int t = TYPES - 1; t >= 0; t--) {
++        uint32_t n = RD(GUI_OPEN_DIALOGS + 4 * (uint32_t)t);
++        if (!n || n > RD(set + SET_DIALOGS))
++            continue;
++        uint32_t at = RD(set + SET_OFFSETS + 4 * (n - 1)), d = set + at;
++        if (at + DIALOG_HEAD > RD(set + SET_SIZE) ||
++            at + DIALOG_HEAD + CONTROL * RW(d + DIALOG_CONTROLS) > RD(set + SET_SIZE))
++            continue;
++        int dx = RW(d + 2), dy = RW(d + 4);
++        if (x < dx || y < dy || x > dx + RW(d + 6) || y > dy + RW(d + 8))
++            continue;
++        if (!t && panel_on_minimap(x, y))
++            return;
++        int best = 1 << 30, to_x = x, to_y = y;
++        for (uint32_t i = 0; i < RW(d + DIALOG_CONTROLS); i++) {
++            uint32_t c = d + DIALOG_HEAD + CONTROL * i, flags = RB(c + C_FLAGS), type = RB(c + C_TYPE);
++            int w = RW(c + 6), h = RW(c + 8), x0 = dx + RW(c + 2), y0 = dy + RW(c + 4);
++            if (flags & F_HIDDEN)
++                continue;
++            int ox = outside(x, x0, x0 + w), oy = outside(y, y0, y0 + h);
++            if (!ox && !oy && (takes_click(type) || type == 0x07 || type == 0x08 || type == 0x10))
++                return;
++            if (!takes_click(type) || ox > more(w) || -ox > more(w) || oy > more(h) || -oy > more(h))
++                continue;
++            int far = ox * ox + oy * oy;
++            if (far < best) {
++                best = far;
++                /* a locked one keeps the touch and does nothing with it */
++                to_x = flags & F_LOCKED ? x : x - ox, to_y = flags & F_LOCKED ? y : y - oy;
++            }
++        }
++        *px = to_x, *py = to_y;
++        return;
++    }
++}
 diff --git a/patches/s4/textfield.c b/patches/s4/textfield.c
 index c411ccb..6650b3d 100644
 --- a/patches/s4/textfield.c
@@ -1057,7 +1152,7 @@ index c411ccb..6650b3d 100644
      /* GuiEngine lays out the GUI smaller by the interface size (uiscale.c) */
      video_text_field(ui_scaled(x), ui_scaled(y), ui_scaled(RW(field + 4)), ui_scaled(RW(field + 6)));
 diff --git a/patches/s4/uiscale.c b/patches/s4/uiscale.c
-index 6593cfe..042f48d 100644
+index 6593cfe..34333df 100644
 --- a/patches/s4/uiscale.c
 +++ b/patches/s4/uiscale.c
 @@ -48,6 +48,7 @@ static void output_screen(void)
@@ -1099,7 +1194,7 @@ index 6593cfe..042f48d 100644
  }
  
  /* with the pointer moved into the scrolled side panel, as much more: panel.c moves the tooltip
-@@ -149,11 +152,14 @@ MOD_REPLACE(FN_GUI_EVENT)
+@@ -149,13 +152,18 @@ MOD_REPLACE(FN_GUI_EVENT)
      uint32_t ev = ARG(0), code = RD(ev), pos = RD(ev + GUI_EV_POINTER);
      bool pointer = code == GUI_EV_MOVE || (code >= GUI_EV_LEFT_DOWN && code <= GUI_EV_RIGHT_UP) ||
                     code == GUI_EV_WHEEL || code == GUI_EV_TICK;
@@ -1114,8 +1209,12 @@ index 6593cfe..042f48d 100644
 +    x = panel_pointer_x(ev, x, &y);
      if (panel_pointer(ev, x, &y) == PANEL_TAKEN)
          MOD_RETURN(4, 1);
++    if (code != GUI_EV_WHEEL)
++        gui_reach(&x, &y);
      WD(ev + GUI_EV_POINTER, (uint32_t)(uint16_t)x | (uint32_t)(uint16_t)y << 16);
-@@ -165,8 +171,10 @@ MOD_REPLACE(FN_GUI_EVENT)
+     MOD_ORIGINAL(FN_GUI_EVENT);
+     WD(ev + GUI_EV_POINTER, pos);
+@@ -165,8 +173,10 @@ MOD_REPLACE(FN_GUI_EVENT)
  MOD_REPLACE(FN_MINIMAP_POINT)
  {
      uint32_t at = ARG(0), x = RD(at), y = RD(at + 4);
@@ -1391,20 +1490,21 @@ index 733daa3..7f42802 100644
  #undef S
  #undef G
 diff --git a/runtime/patchlist.h b/runtime/patchlist.h
-index 0eda2ae..f38f51e 100644
+index 0eda2ae..bcaed53 100644
 --- a/runtime/patchlist.h
 +++ b/runtime/patchlist.h
-@@ -17,6 +17,9 @@ typedef enum {
+@@ -17,6 +17,10 @@ typedef enum {
      P_PANEL_SCROLL,
      P_MAP_UNDER_PANEL,
      P_SHARP_SCALING,
 +    P_FINE_FILTER,
 +    P_SMOOTH_FIGURES,
 +    P_HIDE_PANEL,
++    P_TOUCH_REACH,
      P_COUNT
  } PatchId;
  
-@@ -70,6 +73,19 @@ static const PatchDef patch_defs[P_COUNT] = {
+@@ -70,6 +74,25 @@ static const PatchDef patch_defs[P_COUNT] = {
       * source pixel the same size, blended only along its edges; off, nearest neighbour
       * (runtime/win32/ddraw.c) */
      [P_SHARP_SCALING] = {"sharp_scaling", 1, PATCH_COMFORT},
@@ -1421,10 +1521,16 @@ index 0eda2ae..f38f51e 100644
 +#else
 +    [P_HIDE_PANEL] = {"hide_panel", 0, PATCH_COMFORT},
 +#endif
++    /* a touch just beside a small button of the game's GUI means it (patches/s4/reach.c) */
++#ifdef __IPHONEOS__
++    [P_TOUCH_REACH] = {"touch_reach", 1, PATCH_TECH},
++#else
++    [P_TOUCH_REACH] = {"touch_reach", 0, PATCH_TECH},
++#endif
  };
  
  /* The chosen size (0, the game's own mode) and how it is shown (patches/s4/display.c,
-@@ -82,7 +98,7 @@ enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
+@@ -82,7 +105,7 @@ enum { DISPLAY_FULLSCREEN, DISPLAY_BORDERLESS, DISPLAY_WINDOW };
  /* the in-game GUI's size in percent, 100 to 200; the map stays at the screen's own size
   * (patches/s4/uiscale.c) */
  #define SET_UI_SCALE "ui_scale"
@@ -1433,7 +1539,7 @@ index 0eda2ae..f38f51e 100644
  #define DEFAULT_UI_SCALE 200
  #else
  #define DEFAULT_UI_SCALE 100
-@@ -120,6 +136,17 @@ PanelPointer panel_pointer(uint32_t event, int x, int *y);
+@@ -120,6 +143,20 @@ PanelPointer panel_pointer(uint32_t event, int x, int *y);
  int panel_bar_width(void);
  int panel_shown_y(uint32_t dialog_type, int y);
  int panel_pointer_shift(void);
@@ -1448,6 +1554,9 @@ index 0eda2ae..f38f51e 100644
 +int panel_pointer_dx(void);
 +int panel_shown_x(uint32_t dialog_type, int x);
 +void panel_draw_room(void);
++/* the pointer from beside a small button onto it (reach.c), in GuiEngine's lines */
++void gui_reach(int *x, int *y);
++bool panel_on_minimap(int x, int y);
  
  static inline int patch_get(PatchId p) { return settings_get(patch_defs[p].key, patch_defs[p].fallback); }
  static inline bool patch_on(PatchId p) { return patch_get(p) != 0; }
