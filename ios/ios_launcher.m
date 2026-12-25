@@ -9,6 +9,7 @@ static NSArray<NSDictionary<NSString *, NSString *> *> *S4CurrentControls(void) 
     return @[
         @{@"key": @"1 FINGER TAP",          @"desc": @"Left Click — Select unit / menu"},
         @{@"key": @"DOUBLE TAP",            @"desc": @"Building — Open its menu"},
+        @{@"key": @"GOLDEN ARROW",          @"desc": @"Side Panel — Fold away / bring back"},
         @{@"key": @"1 FINGER DRAG",         @"desc": @"Selection Box — Drag around units"},
         @{@"key": @"2 FINGERS TAP / HOLD",  @"desc": @"Right Click — 2-finger tap / hold"},
         @{@"key": @"2 FINGERS DRAG / PINCH",@"desc": @"Camera Pan & Pinch Zoom"}

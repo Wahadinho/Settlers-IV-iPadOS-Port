@@ -40,7 +40,7 @@ This document summarizes every architectural, runtime, graphics, input, and pack
 ## 7. Side Panel, Phone Screens & Sharper Map (`patches/s4/panel.c`, `patches/s4/uiscale.c`, `runtime/gpu.c`, `runtime/win32/ddraw.c`)
 
 - **Switches:** `hide_panel`, `fine_filter` and `smooth_figures` are entries in `runtime/patchlist.h` and can be turned off one by one. All three are on by default on iOS; `hide_panel` is off elsewhere.
-- **Side Panel:** The game's GUI engine keeps its layout. Only the blits and the pointer are moved, so the panel can slide out, leave a grip, and make room for a phone's rounded corner (`ios_panel_inset()` in `ios/ios_platform.m`, 0 on iPads).
+- **Side Panel:** The game's GUI engine keeps its layout. Only the blits and the pointer are moved, so the panel can slide out, carry the golden arrow that folds it away and brings it back, and make room for a phone's rounded corner (`ios_panel_inset()` in `ios/ios_platform.m`, 0 on iPads).
 - **Filter:** `runtime/tl_fine_msl.h` is a hand-written Metal version of `tl.frag`. It only acts where a texel covers more than a pixel; other backends keep their shader.
 - **Small Buttons:** `touch_reach` (`patches/s4/reach.c`, on by default on iOS) moves the pointer the GUI engine gets from up to 18 GUI lines beside a small control onto the nearest one. A touch on any control stays there, and one nearest to a locked button is left alone.
 - **Base:** `patches/ios-port.patch` applies to ReSettlered IV v1.2.5 (`fa398d6`), not to v1.2.6.

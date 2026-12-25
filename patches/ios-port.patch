@@ -200,7 +200,7 @@ index 6051111..5271aa5 100644
  /* f_18c08a40 makes the GUI surfaces for a game from the table at 0x18c33470, 0x1c bytes each: width
   * and height for the classes up to 800x600, up to 1024x768 and larger, then the lowest class that
 diff --git a/patches/s4/panel.c b/patches/s4/panel.c
-index 13e8f8a..8c168ef 100644
+index 13e8f8a..55267c7 100644
 --- a/patches/s4/panel.c
 +++ b/patches/s4/panel.c
 @@ -8,6 +8,7 @@
@@ -211,7 +211,7 @@ index 13e8f8a..8c168ef 100644
  #include "patchlist.h"
  
  /* the GUI set's format (docs/game-notes.md, GUI sets, dialogs and GUI surfaces) */
-@@ -127,6 +128,406 @@ static int scroll_max(void)
+@@ -127,6 +128,443 @@ static int scroll_max(void)
  
  static void scroll_to(int v, int max) { offset = v < 0 ? 0 : v > max ? max : v; }
  
@@ -257,7 +257,8 @@ index 13e8f8a..8c168ef 100644
 + * minimap sets off with it, slows down and stays, as far from the corner as a rounded one asks
 + * for; on the way its golden frame opens from the head's slanted one to a rectangle around the
 + * whole picture, which stays as it is. The message window and the boxes at the top stay. The grip
-+ * lies below the minimap and above a camera in the middle of the edge. */
++ * lies below the minimap and above a camera in the middle of the edge; with the panel in place it
++ * is at the panel's right edge and sends it out at once. */
 +#define HIDE_AFTER 10000000u
 +#define OUT_TIME 480000.f
 +#define IN_TIME 400000.f
@@ -280,6 +281,7 @@ index 13e8f8a..8c168ef 100644
 +#define C_ARROW 17u
 +
 +static bool hidden, grip_held, panel_pressed, caught;
++static bool sent;               /* out by the grip: a pointer still there does not catch it */
 +static float slid;              /* 0 in place, 1 out */
 +static uint64_t last_use, last_frame;
 +static uint32_t slide_set;
@@ -370,10 +372,40 @@ index 13e8f8a..8c168ef 100644
 +    return false;
 +}
 +
++/* beside the bar, which begins lower than the column */
++static int grip_y(void)
++{
++    int y = GRIP_Y + map_down();
++    return panel_bar_width() && y < PANEL_TOP + 2 ? PANEL_TOP + 2 : y;
++}
++
++/* in screen pixels the panel's right edge at the grip, with a wide menu that reaches over it; on
++ * the way out the grip goes along as far as the screen's edge */
++static int grip_px(void)
++{
++    int right = PANEL_W + panel_bar_width(), top = grip_y();
++    for (uint32_t t = 0; t < GUI_DIALOG_TYPES; t++) {
++        Rect r;
++        if ((PANEL_TYPES >> t & 1) && open_dialog(t, &r) && r.x1 > right && panel_shown_y(t, r.y0) < top + GRIP_H &&
++            panel_shown_y(t, r.y1) > top)
++            right = r.x1;
++    }
++    right = ui_scaled(right + column_inset()) - slide_px();
++    return right > 0 ? right : 0;
++}
++
 +static bool on_grip(int x, int y)
 +{
-+    y -= GRIP_Y + map_down();
-+    return x < GRIP_REACH && y >= -5 && y < GRIP_H + 20;
++    int left = grip_px() * 100 / ui_percent(), v = y - grip_y();
++    if (x < left || x >= left + GRIP_REACH || v < -5 || v >= GRIP_H + 20)
++        return false;
++    /* by the dialogs: the column's surfaces are wider than what they show */
++    for (uint32_t t = 0; slid <= 0 && t < GUI_DIALOG_TYPES; t++) {
++        Rect r;
++        if (!(SLIDING >> t & 1) && open_dialog(t, &r) && inside(&r, x - surface_inset(t), y))
++            return false;
++    }
++    return true;
 +}
 +
 +static void slide_blits(bool gui)
@@ -448,11 +480,12 @@ index 13e8f8a..8c168ef 100644
 +        hidden = true;
 +    slid = clamp01(slid + (hidden ? 1.f : -1.f) * (step < 0.25f ? step : 0.25f));
 +    caught = caught && slid > 0;
++    sent = sent && hidden;
 +    slide_blits(false);
 +    ddraw_hold(slid > 0, (int)RD(GFX_MINIMAP_RECT), (int)RD(GFX_MINIMAP_RECT + 4));
 +}
 +
-+static bool catches(int x, int y) { return hidden && slid > 0 && slid < 1 && on_panel(x, y); }
++static bool catches(int x, int y) { return hidden && !sent && slid > 0 && slid < 1 && on_panel(x, y); }
 +
 +/* the grip's events, and those on a panel under way: neither GuiEngine nor the map gets them */
 +PanelPointer panel_grip(uint32_t ev, int x, int y)
@@ -473,6 +506,10 @@ index 13e8f8a..8c168ef 100644
 +    if (catches(x, y) && (code == GUI_EV_LEFT_DOWN || (code == GUI_EV_MOVE && !(RD(ev + GUI_EV_WPARAM) & 3)))) {
 +        hidden = false, caught = true;
 +        last_use = host_time_us();
++    }
++    if (slid <= 0 && code == GUI_EV_LEFT_DOWN && on_grip(x, y)) {
++        hidden = sent = grip_held = true;
++        return PANEL_TAKEN;
 +    }
 +    if (slid <= 0 || caught) {
 +        if (on_panel(x, y)) {
@@ -618,7 +655,7 @@ index 13e8f8a..8c168ef 100644
  /* GuiEngine's open dialog of a type in the set, 0 for none, and where the set places it in GUI
   * lines. While a map starts the table still holds the menus' indices for the new set. */
  static uint32_t open_dialog(uint32_t type, Rect *r)
-@@ -143,8 +544,6 @@ static uint32_t open_dialog(uint32_t type, Rect *r)
+@@ -143,8 +581,6 @@ static uint32_t open_dialog(uint32_t type, Rect *r)
      return d;
  }
  
@@ -627,7 +664,7 @@ index 13e8f8a..8c168ef 100644
  /* a list or its slider of a column's dialog at a point of the column's layout */
  static bool list_at(int x, int y)
  {
-@@ -292,13 +691,43 @@ static struct {
+@@ -292,13 +728,43 @@ static struct {
  } kept[GFX_GUI_SURFACES];
  static uint32_t moved;
  
@@ -672,7 +709,7 @@ index 13e8f8a..8c168ef 100644
      int top = (int)RD(r + 4) - by, bottom = (int)RD(r + 12) - by;
      int y0 = top > from ? top : from, y1 = bottom < to ? bottom : to;
      if (y1 <= y0) {
-@@ -318,18 +747,110 @@ static void move_surface(uint32_t i, int by, int from, int to)
+@@ -318,18 +784,110 @@ static void move_surface(uint32_t i, int by, int from, int to)
  void panel_draw_begin(void)
  {
      moved = 0;
@@ -790,7 +827,7 @@ index 13e8f8a..8c168ef 100644
      for (uint32_t i = 0; i < GFX_GUI_SURFACES; i++) {
          if (!(moved >> i & 1))
              continue;
-@@ -481,27 +1002,232 @@ void panel_draw_bar(void)
+@@ -481,27 +1039,236 @@ void panel_draw_bar(void)
      if (!max || !wrap || !(back = RD(wrap + GFX_WRAPPED_SURFACE)))
          return;
      Bar b = bar_for(max);
@@ -845,18 +882,19 @@ index 13e8f8a..8c168ef 100644
 +    return out;
 +}
 +
-+/* a golden frame with an arrow; comes in while the panel goes */
++/* a golden frame with an arrow, which points where the panel goes */
 +static void draw_grip(uint32_t back)
 +{
 +    static uint32_t *grip;
 +    static int size[2];
++    static bool out;
 +    int w = ui_scaled(GRIP_W), h = ui_scaled(GRIP_H);
-+    bool changed = !grip || size[0] != w || size[1] != h;
++    bool changed = !grip || size[0] != w || size[1] != h || out != hidden;
 +    if (changed) {
 +        free(grip);
 +        if (!(grip = malloc((size_t)w * h * 4)))
 +            fatal("out of memory for the side panel's grip");
-+        size[0] = w, size[1] = h;
++        size[0] = w, size[1] = h, out = hidden;
 +        edge_px = (float)w / GRIP_W;
 +        for (int y = 0; y < h; y++)
 +            for (int x = 0; x < w; x++) {
@@ -865,7 +903,7 @@ index 13e8f8a..8c168ef 100644
 +                c = over(c, u + v < GRIP_H ? (Rgb){245, 205, 95} : (Rgb){150, 98, 12}, box(u, v, -5, 1, GRIP_W - 1, GRIP_H - 1, 2));
 +                Rgb face = mix((Rgb){82, 84, 50}, (Rgb){52, 54, 32}, v / GRIP_H);
 +                c = over(c, scale(face, 0.85f + 0.3f * noise(u * 0.7f, v * 0.7f)), box(u, v, -5, 3, GRIP_W - 3, GRIP_H - 3, 1));
-+                float d = fmaxf((fabsf(v - GRIP_H / 2.f) - (16 - u)) * 0.7f, 5 - u);
++                float a = out ? u : GRIP_W - 2 - u, d = fmaxf((fabsf(v - GRIP_H / 2.f) - (16 - a)) * 0.7f, 5 - a);
 +                c = over(c, (Rgb){60, 38, 4}, d - 1);
 +                c = over(c, v < GRIP_H / 2.f ? (Rgb){252, 220, 120} : (Rgb){196, 140, 30}, d);
 +                grip[y * w + x] = (uint32_t)(clamp01(c.r / 255) * 255) | (uint32_t)(clamp01(c.g / 255) * 255) << 8 |
@@ -873,7 +911,7 @@ index 13e8f8a..8c168ef 100644
 +            }
 +        memset(pic_key, 0, sizeof pic_key);     /* the bar's picture sets edge_px for itself */
 +    }
-+    ddraw_overlay(3, back, (int)((slid - 1) * (float)w), ui_scaled(GRIP_Y + map_down()), w, h, grip, changed);
++    ddraw_overlay(3, back, grip_px(), ui_scaled(grip_y()), w, h, grip, changed);
 +}
 +
 +static uint32_t opaque(Rgb c)
@@ -962,10 +1000,13 @@ index 13e8f8a..8c168ef 100644
 +
 +void panel_draw_room(void)
 +{
-+    if (slid > 0) {
++    if (panel_hides()) {
 +        uint32_t engine = RD(GFX_ENGINE), wrap = engine ? RD(engine + GFX_ENGINE_BACK) : 0;
-+        if (wrap && RD(wrap + GFX_WRAPPED_SURFACE))
-+            draw_grip(RD(wrap + GFX_WRAPPED_SURFACE)), draw_hole(RD(wrap + GFX_WRAPPED_SURFACE));
++        if (wrap && RD(wrap + GFX_WRAPPED_SURFACE)) {
++            draw_grip(RD(wrap + GFX_WRAPPED_SURFACE));
++            if (slid > 0)
++                draw_hole(RD(wrap + GFX_WRAPPED_SURFACE));
++        }
 +    }
 +    static uint32_t *stone, *rim, key[4];
 +    int in = panel_inset(), column = column_inset(), lines = HEAD_END;
@@ -1028,7 +1069,7 @@ index 13e8f8a..8c168ef 100644
          WD(CAMERA_W, 0);
  }
  
-@@ -509,6 +1235,7 @@ void panel_view_end(void)
+@@ -509,6 +1276,7 @@ void panel_view_end(void)
  {
      if (!scrolling)
          return;
@@ -1036,7 +1077,7 @@ index 13e8f8a..8c168ef 100644
      WD(CAMERA_Y, view_y);
      WD(CAMERA_W, view_w);
      WD(CAMERA_H, view_h);
-@@ -521,6 +1248,17 @@ static bool gui_at(int x, int y)
+@@ -521,6 +1289,19 @@ static bool gui_at(int x, int y)
      if (!RD(MAP_HANDLER))
          return true;
      x = x * 100 / ui_percent(), y = y * 100 / ui_percent();
@@ -1049,6 +1090,8 @@ index 13e8f8a..8c168ef 100644
 +                return true;
 +        return on_grip(x, y) || on_map(x, y) || catches(x, y);
 +    }
++    if (panel_hides() && on_grip(x, y))
++        return true;
 +    if ((x -= inset_at(x, y)) < 0)
 +        return true;
      if (scroll_max() && x < PANEL_W + BAR_W && y < gui_lines())
@@ -1369,7 +1412,7 @@ index 0f49752..2c7edbf 100644
      T_CHANGE_FOLDER,
      T_UNPACK_INSTALLER,
 diff --git a/runtime/launcher_de.c b/runtime/launcher_de.c
-index 988bf5f..9b463c4 100644
+index 988bf5f..779688e 100644
 --- a/runtime/launcher_de.c
 +++ b/runtime/launcher_de.c
 @@ -140,6 +140,12 @@ static const char *const texts[T_COUNT] = {
@@ -1381,12 +1424,12 @@ index 988bf5f..9b463c4 100644
 +    [T_PATCH_SMOOTH_FIGURES] = "Glattere Figuren",
 +    [T_PATCH_SMOOTH_FIGURES_HINT] = "Siedler und Gebäude bekommen beim Vergrößern glatte Kanten statt Treppen. Aus bleiben die Kanten wie bisher.",
 +    [T_PATCH_HIDE_PANEL] = "Menü einklappen",
-+    [T_PATCH_HIDE_PANEL_HINT] = "Das Menü fährt nach 10 Sekunden ohne Berührung nach links weg. Der goldene Griff am Rand oder ein Doppeltipp auf ein Gebäude holt es zurück.",
++    [T_PATCH_HIDE_PANEL_HINT] = "Der goldene Pfeil am Menü klappt es ein und wieder aus. Nach 10 Sekunden ohne Berührung fährt es von selbst weg. Ein Doppeltipp auf ein Gebäude holt es auch zurück.",
      [T_TOOLS_TEXT] = "Spielordner, Übersetzung und die Ordner von ReSettlered IV.",
      [T_CHANGE_FOLDER] = "Anderen Spielordner wählen…",
      [T_UNPACK_INSTALLER] = "GOG-Installer entpacken…",
 diff --git a/runtime/launcher_en.c b/runtime/launcher_en.c
-index af188df..17dc846 100644
+index af188df..f43b8aa 100644
 --- a/runtime/launcher_en.c
 +++ b/runtime/launcher_en.c
 @@ -135,6 +135,12 @@ static const char *const texts[T_COUNT] = {
@@ -1398,12 +1441,12 @@ index af188df..17dc846 100644
 +    [T_PATCH_SMOOTH_FIGURES] = "Smoother figures",
 +    [T_PATCH_SMOOTH_FIGURES_HINT] = "Settlers and buildings get smooth edges in place of steps when enlarged. Off, the edges stay as they were.",
 +    [T_PATCH_HIDE_PANEL] = "Fold the side panel away",
-+    [T_PATCH_HIDE_PANEL_HINT] = "The side panel slides out after 10 seconds without a touch. The golden grip at the edge or a double tap on a building brings it back.",
++    [T_PATCH_HIDE_PANEL_HINT] = "The golden arrow at the side panel folds it away and brings it back. After 10 seconds without a touch it slides out by itself. A double tap on a building brings it back too.",
      [T_TOOLS_TEXT] = "The game folder, the translation and ReSettlered IV's folders.",
      [T_CHANGE_FOLDER] = "Choose another game folder…",
      [T_UNPACK_INSTALLER] = "Unpack a GOG installer…",
 diff --git a/runtime/launcher_it.c b/runtime/launcher_it.c
-index fc61181..2188f67 100644
+index fc61181..bea1de3 100644
 --- a/runtime/launcher_it.c
 +++ b/runtime/launcher_it.c
 @@ -137,6 +137,12 @@ static const char *const texts[T_COUNT] = {
@@ -1415,7 +1458,7 @@ index fc61181..2188f67 100644
 +    [T_PATCH_SMOOTH_FIGURES] = "Figure più lisce",
 +    [T_PATCH_SMOOTH_FIGURES_HINT] = "Coloni ed edifici hanno bordi lisci invece che a gradini quando ingranditi. Se disattivato, i bordi restano come prima.",
 +    [T_PATCH_HIDE_PANEL] = "Nascondi il pannello laterale",
-+    [T_PATCH_HIDE_PANEL_HINT] = "Il pannello scompare a sinistra dopo 10 secondi senza tocchi. La maniglia dorata sul bordo o un doppio tocco su un edificio lo riporta.",
++    [T_PATCH_HIDE_PANEL_HINT] = "La freccia dorata accanto al pannello lo nasconde e lo riporta. Dopo 10 secondi senza tocchi scompare da solo. Anche un doppio tocco su un edificio lo riporta.",
      [T_TOOLS_TEXT] = "La cartella del gioco, la traduzione e le cartelle di ReSettlered IV.",
      [T_CHANGE_FOLDER] = "Scegli un'altra cartella del gioco…",
      [T_UNPACK_INSTALLER] = "Estrai un installer GOG…",
